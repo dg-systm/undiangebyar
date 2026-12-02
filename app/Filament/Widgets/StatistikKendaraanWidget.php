@@ -36,20 +36,35 @@ class StatistikKendaraanWidget extends BaseWidget
         $totalKecamatan = $info['kecamatan_count'];
         $totalKelurahan = $info['kelurahan_count'];
 
-        // Total kendaraan dibatasi ke Samsat wilayah aktif; untuk cakupan
-        // seluruh Jawa Tengah, semua kendaraan dihitung. Hasil count
-        // di-cache sebentar karena tabel kendaraan berisi ratusan ribu baris.
+        // Total kupon = seluruh baris kendaraan pada wilayah aktif (setiap
+        // baris dianggap satu kupon). Total kendaraan = jumlah id_kendaraan
+        // unik, sehingga data ganda tidak ikut dihitung dua kali.
+        // Hasil count di-cache sebentar karena tabel kendaraan berisi
+        // ratusan ribu baris.
         $samsatIds = $isProvince ? [] : $info['samsat_ids'];
-        $cacheKey = 'widget.kendaraan_count.' . md5($isProvince ? 'province' : implode(',', $samsatIds));
+        $wilayahKey = md5($isProvince ? 'province' : implode(',', $samsatIds));
 
-        $totalKendaraan = Cache::remember(
-            $cacheKey,
+        $totalKupon = Cache::remember(
+            'widget.kendaraan_count.' . $wilayahKey,
             now()->addMinutes(10),
             fn (): int => $this->kendaraanWilayahQuery($samsatIds)->count()
         );
 
+        $totalKendaraan = Cache::remember(
+            'widget.kendaraan_unique_count.' . $wilayahKey,
+            now()->addMinutes(10),
+            fn (): int => $this->kendaraanWilayahQuery($samsatIds)
+                ->distinct()
+                ->count('id_kendaraan')
+        );
+
         return [
             Stat::make('Total Kendaraan', number_format($totalKendaraan, 0, ',', '.'))
+                ->description("Kendaraan unik di {$wilayahName}")
+                ->descriptionIcon('heroicon-m-truck')
+                ->color('primary'),
+
+            Stat::make('Total Kupon', number_format($totalKupon, 0, ',', '.'))
                 ->description("Kendaraan di {$wilayahName}")
                 ->descriptionIcon('heroicon-m-truck')
                 ->color('primary'),
