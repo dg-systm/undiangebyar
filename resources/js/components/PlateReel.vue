@@ -31,7 +31,7 @@ import { reactive, computed, watch, onMounted, onUnmounted } from "vue";
  *
  * - Saat `spinning`, semua karakter menggulung strip acak (CSS animation).
  * - Saat `spinning` menjadi false, tiap karakter menerima delay
- *   `settleDelay + index*45` ms untuk mendarat ke karakter tujuannya.
+ *   `settleDelay + index*12` ms untuk mendarat ke karakter tujuannya.
  * - Karakter yang tidak ada tujuannya (slot kosong pola "XX 0000 XXX")
  *   dibiarkan kosong; lebar piringan tetap pola penuh.
  * - Komponen meng-emit `landed` setelah seluruh karakter selesai mendarat,
@@ -152,16 +152,16 @@ export default {
                 timers.push(
                     setTimeout(
                         () => landSlot(slot),
-                        props.settleDelay + k * 45,
+                        props.settleDelay + k * 12,
                     ),
                 );
             });
 
-            const lastLandIn = (charSlots.length - 1) * 45;
-            // Emit setelah transisi settle (0.45s) selesai -> baris dianggap
+            const lastLandIn = (charSlots.length - 1) * 12;
+            // Emit setelah transisi settle (0.18s) selesai -> baris dianggap
             // tampil sempurna ketika piringan benar-benar berhenti bergerak.
             timers.push(
-                setTimeout(() => emit("landed"), props.settleDelay + lastLandIn + 450),
+                setTimeout(() => emit("landed"), props.settleDelay + lastLandIn + 190),
             );
         };
 
@@ -270,7 +270,7 @@ export default {
 }
 
 .reel.settle {
-    transition: transform 0.45s cubic-bezier(0.1, 0.7, 0.2, 1);
+    transition: transform 0.18s cubic-bezier(0.1, 0.7, 0.2, 1);
 }
 
 .sp {
@@ -285,7 +285,7 @@ export default {
 }
 
 .ch.land {
-    animation: plate-flash 0.9s ease-out;
+    animation: plate-flash 0.6s ease-out;
 }
 
 @keyframes plate-flash {

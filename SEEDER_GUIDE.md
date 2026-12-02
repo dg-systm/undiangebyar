@@ -26,6 +26,33 @@ Database seeders sudah dikonfigurasi untuk mengimport data dari SQL dump yang An
 - `/database/seeders/DrawSeeder.php` - Draw records
 - `/database/seeders/jsons/kendaraans.json` - 290+ vehicle records
 
+## Seeder Data Simulasi (Per Kelurahan)
+
+Untuk mengganti data kendaraan dengan data simulasi **minimal 20 kendaraan per
+kelurahan** (mengikuti cakupan `APP_KABKOTA`; kosong = seluruh Jawa Tengah):
+
+```bash
+# 1. Hapus data kendaraan lama (beserta winners, draws, grand prizes)
+php artisan db:seed --class=KendaraanCleanupSeeder
+
+# 2. Buat data baru (default 20 kendaraan per kelurahan)
+php artisan db:seed --class=KendaraanWilayahSeeder
+```
+
+- **KendaraanCleanupSeeder** — menghapus `kendaraans`, `winners`, `draws`, dan
+  `grand_prizes` (id_kendaraan di grand prizes tidak valid lagi setelah data
+  kendaraan diganti), lalu mereset penomoran `id`.
+- **KendaraanWilayahSeeder** — data wilayah, `id_kecamatan`, `id_kelurahan`,
+  dan `id_lokasi` diambil dari `config/coordinator.php` agar konsisten dengan
+  fitur undian. `id_kendaraan` mulai dari `2000000000` dan `no_polisi`
+  dibuat unik (termasuk terhadap data lama yang masih ada).
+- Jumlah kendaraan per kelurahan bisa diubah dengan mengedit nilai default
+  konstruktor seeder: `new KendaraanWilayahSeeder($perKelurahan)`.
+- `PrizeCategorySeeder` dan `PrizeSeeder` sudah disesuaikan dengan data
+  kategori/hadiah yang berlaku saat ini (kategori "emas" id 2 dihapus;
+  Grand Prize = id 3) dan bersifat idempoten (tidak menimpa perubahan yang
+  dilakukan lewat Filament).
+
 ## Quick Start
 
 ### Option 1: Fresh Install with Seeding

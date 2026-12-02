@@ -611,6 +611,53 @@
                                 >
                                     <label class="form-label fw-semibold mb-0">
                                         <i
+                                            class="fa fa-arrows-alt-v me-1 text-primary"
+                                        ></i>
+                                        Jarak Tombol dari Tabel
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="btn btn-xs btn-alt-secondary"
+                                        @click="resetDrawButtonGap"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+                                <div
+                                    class="d-flex align-items-center gap-2 mt-1"
+                                >
+                                    <input
+                                        type="range"
+                                        class="form-range flex-grow-1"
+                                        min="0"
+                                        max="300"
+                                        step="5"
+                                        v-model.number="drawButtonGap"
+                                    />
+                                    <input
+                                        type="number"
+                                        class="form-control form-control-sm"
+                                        style="width: 84px"
+                                        min="0"
+                                        max="300"
+                                        step="5"
+                                        v-model.number="drawButtonGap"
+                                    />
+                                </div>
+                                <div
+                                    class="text-muted mt-1"
+                                    style="font-size: 0.72rem"
+                                >
+                                    {{ drawButtonGap }} px
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div
+                                    class="d-flex justify-content-between align-items-center"
+                                >
+                                    <label class="form-label fw-semibold mb-0">
+                                        <i
                                             class="fa fa-table me-1 text-primary"
                                         ></i>
                                         Tabel Undian
@@ -848,48 +895,23 @@
             </div>
         </aside>
 
-        <header
-            id="page-header"
-            style="background-color: rgba(0, 0, 0, 0) !important"
+        <!-- Progress bar kesiapan halaman: garis tipis di paling atas.
+             Terisi sesuai progres loading yang nyata (aset + data awal);
+             100% = halaman siap digunakan (menyala hijau lalu memudar). -->
+        <div
+            class="page-ready-bar"
+            :class="{ done: pageReady }"
+            role="progressbar"
+            :aria-valuenow="pageProgress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Kesiapan halaman"
         >
-            <div class="content-header">
-                <div class="space-x-1"></div>
-                <div class="space-x-1">
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-success me-1 page-nav-btn"
-                        title="Grand Prize"
-                        :disabled="pageSwitching"
-                        @click="goToGrandPrize"
-                    >
-                        <span
-                            v-if="pageSwitching"
-                            class="page-nav-spinner"
-                            aria-hidden="true"
-                        ></span>
-                        <i v-else class="fa fa-fw fa-gift"></i>
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-secondary"
-                        data-toggle="layout"
-                        data-action="side_overlay_toggle"
-                        @click="showDisplaySettings = false"
-                    >
-                        <i class="fa fa-fw fa-stream"></i>
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-primary ms-1 page-nav-btn"
-                        title="Pengaturan Tampilan"
-                        data-settings-toggle
-                        @click="toggleDisplaySettings"
-                    >
-                        <i class="fa fa-fw fa-sliders-h"></i>
-                    </button>
-                </div>
-            </div>
-        </header>
+            <div
+                class="page-ready-bar-fill"
+                :style="{ width: pageProgress + '%' }"
+            ></div>
+        </div>
         <main
             id="main-container"
             style="padding-top: unset !important"
@@ -926,7 +948,7 @@
                                 :style="{ '--kec-cols': kecColumns }"
                             >
                                 <article
-                                    v-for="(samsat, si) in form.samsats"
+                                    v-for="samsat in form.samsats"
                                     :key="samsat"
                                     class="kec-item"
                                 >
@@ -979,7 +1001,6 @@
                                                             "
                                                             :settle-delay="
                                                                 settleDelayFor(
-                                                                    si,
                                                                     row,
                                                                 )
                                                             "
@@ -1030,6 +1051,7 @@
                             <!-- Draw Button & Hint -->
                             <div
                                 class="text-center draw-button-wrap"
+                                :style="{ marginTop: drawButtonGap + 'px' }"
                                 v-if="form.samsats.length > 0"
                             >
                                 <button
@@ -1196,7 +1218,8 @@
         0 0 0 0.2em color-mix(in srgb, var(--acc) 18%, transparent);
 }
 
-/* Jarak tombol start dari kartu pengundian */
+/* Jarak tombol start dari kartu pengundian (margin-top diatur lewat
+   pengaturan "Jarak Tombol dari Tabel" — drawButtonGap) */
 .draw-button-wrap {
     margin-top: 2.25rem;
     margin-bottom: 1.5rem;
@@ -1601,26 +1624,36 @@
     }
 }
 
-.page-nav-btn {
-    min-width: 34px;
-    min-height: 31px;
+/* Progress bar kesiapan halaman: terisi sesuai progres loading nyata,
+   menyala hijau penuh sesaat lalu memudar saat halaman siap digunakan. */
+.page-ready-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 2000;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.18);
+    opacity: 1;
+    transition: opacity 0.6s ease 0.5s;
 }
 
-.page-nav-spinner {
-    display: inline-block;
-    width: 0.95rem;
-    height: 0.95rem;
-    border: 2px solid rgba(255, 255, 255, 0.45);
-    border-top-color: #fff;
-    border-radius: 50%;
-    vertical-align: -0.15em;
-    animation: page-nav-spin 0.65s linear infinite;
+.page-ready-bar.done {
+    opacity: 0;
+    pointer-events: none;
 }
 
-@keyframes page-nav-spin {
-    to {
-        transform: rotate(360deg);
-    }
+.page-ready-bar-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 0 3px 3px 0;
+    background: #3f9ce8;
+    transition: width 0.3s ease;
+}
+
+.page-ready-bar.done .page-ready-bar-fill {
+    background: #22c55e;
 }
 </style>
 
@@ -1638,8 +1671,8 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
-import bgImage from "@/../images/Grobogan Civic Celebration Banner.webp";
-import bgImageInitial from "@/../images/Gebyar Hadiah Pajak Grobogan.webp";
+import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
+import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
 
 export default {
     components: {
@@ -1685,10 +1718,20 @@ export default {
         const DRAW_WATCHDOG_TIMEOUT = DRAW_REQUEST_TIMEOUT + 20000;
 
         // Kecepatan animasi reveal hasil:
-        // - ROW_STAGGER_MS  : jeda antar baris saat berhenti bertahap.
         // - CHAR_STAGGER_MS : jeda antar karakter nopol saat mendarat.
-        const ROW_STAGGER_MS = 45;
-        const CHAR_STAGGER_MS = 45;
+        // - ROW_STEP_MS     : jeda antar baris — baris berikutnya MENUNGGU
+        //   baris sebelumnya selesai (piringan mendarat penuh + nama tampil)
+        //   sebelum mulai. Semua koordinator tetap berjalan paralel.
+        const CHAR_STAGGER_MS = 12;
+
+        // Durasi satu baris mendarat penuh sejak piringannya berhenti:
+        // karakter terakhir mendarat di 8 * 12ms, transisi settle 0.18s +
+        // buffer kecil, lalu PlateReel meng-emit "landed" (angka mengikuti
+        // jadwal scheduleLands di PlateReel untuk pola "XX 0000 XXX").
+        const ROW_LAND_MS = 8 * CHAR_STAGGER_MS + 190;
+        // Jeda tambahan antar baris agar piringan tidak menyambung terus.
+        const ROW_GAP_MS = 30;
+        const ROW_STEP_MS = ROW_LAND_MS + ROW_GAP_MS;
 
         const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -2147,6 +2190,68 @@ export default {
             showDisplaySettings.value = false;
         };
 
+        // ===== Progress bar kesiapan halaman (garis tipis di paling atas) =====
+        // Progres nyata dalam persen: 1 langkah aset (window load) + 3 langkah
+        // data awal (hadiah, wilayah, koordinator). 100% = halaman siap.
+        const PAGE_STEPS_TOTAL = 4;
+        const pageStepsDone = ref(0);
+        const pageProgress = computed(() =>
+            Math.min(
+                Math.round((pageStepsDone.value / PAGE_STEPS_TOTAL) * 100),
+                100,
+            ),
+        );
+        const pageReady = computed(() => pageProgress.value >= 100);
+        const completePageStep = () => {
+            pageStepsDone.value = Math.min(
+                pageStepsDone.value + 1,
+                PAGE_STEPS_TOTAL,
+            );
+        };
+        const markPageAssetsLoaded = completePageStep;
+        // Jaring pengaman: bila data awal menggantung (server lambat setelah
+        // standby), progress bar tetap mencapai 100% setelah 8 detik.
+        const PAGE_READY_FALLBACK_MS = 8000;
+
+        // ===== Shortcut keyboard (pengganti 3 tombol di pojok kanan atas) =====
+        // "1" = link ke halaman Grand Prize
+        // "2" = link ke halaman Undian per Koordinator
+        // "u" = buka/tutup sidebar Pengaturan Undian
+        // "p" = buka/tutup panel Pengaturan Tampilan
+        const isTypingTarget = (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return false;
+            return (
+                ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+                target.isContentEditable
+            );
+        };
+
+        const handleShortcut = (event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            if (isTypingTarget(event)) return;
+
+            const key = String(event.key || "").toLowerCase();
+            if (key === "1") {
+                // Link ke halaman Grand Prize.
+                goToPage("/grand-prize", false);
+            } else if (key === "2") {
+                // Link ke halaman Undian per Koordinator — kita sudah di
+                // halaman ini, jadi tidak berpindah agar sesi undian yang
+                // sedang berjalan tidak ikut termuat ulang.
+                goToPage("/", true);
+            } else if (key === "u") {
+                // Sama dengan tombol header sebelumnya: tutup panel Pengaturan
+                // Tampilan lalu toggle sidebar utama lewat API Codebase.
+                showDisplaySettings.value = false;
+                if (window.Codebase?.layout) {
+                    window.Codebase.layout("side_overlay_toggle");
+                }
+            } else if (key === "p") {
+                toggleDisplaySettings();
+            }
+        };
+
         const drawButtonStyle = computed(() => {
             const scale =
                 Math.min(
@@ -2198,6 +2303,38 @@ export default {
             localStorage.setItem(
                 "regularUndianTopOffset",
                 String(DEFAULT_UNDIAN_TOP),
+            );
+        };
+
+        // Jarak tombol Start dari tabel undian (px), tersimpan permanen di
+        // localStorage. Default mengikuti CSS .draw-button-wrap (2.25rem = 36px).
+        const DEFAULT_DRAW_BUTTON_GAP = 36;
+        const storedDrawButtonGap = localStorage.getItem(
+            "regularDrawButtonGap",
+        );
+        const drawButtonGap = ref(
+            storedDrawButtonGap !== null
+                ? Number(storedDrawButtonGap)
+                : DEFAULT_DRAW_BUTTON_GAP,
+        );
+
+        watch(drawButtonGap, (value) => {
+            const normalized = Math.min(Math.max(Number(value) || 0, 0), 300);
+            if (normalized !== value) {
+                drawButtonGap.value = normalized;
+                return;
+            }
+            localStorage.setItem(
+                "regularDrawButtonGap",
+                String(normalized),
+            );
+        });
+
+        const resetDrawButtonGap = () => {
+            drawButtonGap.value = DEFAULT_DRAW_BUTTON_GAP;
+            localStorage.setItem(
+                "regularDrawButtonGap",
+                String(DEFAULT_DRAW_BUTTON_GAP),
             );
         };
 
@@ -2439,11 +2576,11 @@ export default {
         // Grid "spinning": nama yang belum mendarat tampil blur.
         const gridSpinning = computed(() => drawing.value || settling.value);
 
-        // Delay mendarat per baris: baris berikutnya berhenti ROW_STAGGER_MS
-        // setelah baris sebelumnya (meniru halaman referensi).
-        const settleDelayFor = (samsatIndex, row) =>
-            (samsatIndex * (Number(form.winnersPerPage) || 1) + row) *
-            ROW_STAGGER_MS;
+        // Delay karakter dalam piringan: 0. Jeda antar baris ditangani oleh
+        // jadwal berhenti piringan di settleWinners (ROW_STEP_MS), sehingga
+        // baris berikutnya baru mulai setelah baris sebelumnya benar-benar
+        // selesai mendarat dan nama pemenangnya tampil.
+        const settleDelayFor = () => 0;
 
         // Selalu kembalikan tepat winnersPerPage baris per Samsat, baik saat
         // belum diundi, sedang mengacak, maupun setelah pemenang ditampilkan.
@@ -2888,9 +3025,13 @@ export default {
 
             item.revealed = true;
 
-            // Nada pendek bernada naik mengikuti urutan baris (referensi).
+            // Nada pendek bernada naik mengikuti NOMOR BARIS (bukan urutan
+            // global): baris yang mendarat paralel di semua kartu bernada sama.
             const g = undianList.value.indexOf(item);
-            if (g >= 0) tone(520 + g * 14, 0.08, "triangle", 0.05);
+            if (g >= 0) {
+                const per = Math.max(Number(form.winnersPerPage) || 1, 1);
+                tone(520 + (g % per) * 14, 0.08, "triangle", 0.05);
+            }
 
             if (
                 !confettiFired &&
@@ -2909,28 +3050,29 @@ export default {
             }
         };
 
-        // Selesaikan hasil secara bertahap: baris berikutnya berhenti
-        // ROW_STAGGER_MS setelah baris sebelumnya, lalu tiap karakter nopol
-        // mendarat satu per satu (di dalam PlateReel) dan nama tampil
-        // setelahnya.
+        // Selesaikan hasil secara bertahap PER BARIS dan PARALEL antar
+        // koordinator: di setiap kartu, baris berikutnya baru berhenti
+        // setelah baris sebelumnya selesai mendarat penuh (ROW_STEP_MS),
+        // lalu tiap karakter nopol mendarat satu per satu (di dalam
+        // PlateReel) dan nama tampil setelahnya.
         const settleWinners = () => {
             const rows = undianList.value;
+            // Baris per kartu: semua kartu selalu memakai winnersPerPage
+            // baris, sehingga g % per = nomor baris dalam kartu tersebut.
+            const per = Math.max(Number(form.winnersPerPage) || 1, 1);
 
             rows.forEach((row, g) => {
                 settleTimers.push(
                     setTimeout(() => {
                         row.spinning = false;
-                    }, g * ROW_STAGGER_MS),
+                    }, (g % per) * ROW_STEP_MS),
                 );
             });
 
             // Kebersihan akhir (fallback): paksa semua baris tampil dan
             // hentikan ticker nama. Confetti & musik penutup di sini hanya
             // jaring pengaman bila ada event pendaratan yang terlewat.
-            const total =
-                rows.length * ROW_STAGGER_MS +
-                11 * CHAR_STAGGER_MS +
-                1200;
+            const total = (per - 1) * ROW_STEP_MS + ROW_LAND_MS + 1200;
             settleTimers.push(
                 setTimeout(() => {
                     rows.forEach((row) => {
@@ -3117,10 +3259,13 @@ export default {
             // document.getElementById('btnDraw').focus();
         };
 
-        const goToGrandPrize = () => {
-            if (pageSwitching.value) return;
+        // Navigasi antar halaman (pengganti tombol header). Bila sudah
+        // berada di halaman tujuan, tidak melakukan apa-apa agar sesi
+        // undian yang sedang berjalan tidak ikut termuat ulang.
+        const goToPage = (path, isCurrentPage) => {
+            if (pageSwitching.value || isCurrentPage) return;
             pageSwitching.value = true;
-            window.location.href = "/grand-prize";
+            window.location.href = path;
         };
 
         const handleSpaceBar = (event) => {
@@ -3239,9 +3384,26 @@ export default {
                 "click",
                 closeDisplaySettingsOnOutsideClick,
             );
-            getOptionsPrize();
-            getWilayah();
-            getCoordinatorMap();
+            window.addEventListener("keydown", handleShortcut);
+            window.addEventListener("load", markPageAssetsLoaded);
+            // Bila window load sudah terlewat saat komponen terpasang.
+            if (document.readyState === "complete") {
+                markPageAssetsLoaded();
+            }
+            setTimeout(() => {
+                pageStepsDone.value = PAGE_STEPS_TOTAL;
+            }, PAGE_READY_FALLBACK_MS);
+
+            // Data awal diambil dulu: setiap data yang selesai menaikkan
+            // persentase progress bar; 100% berarti halaman siap digunakan.
+            const trackStep = (promise) =>
+                Promise.resolve(promise).finally(completePageStep);
+            await Promise.allSettled([
+                trackStep(getOptionsPrize()),
+                trackStep(getWilayah()),
+                trackStep(getCoordinatorMap()),
+            ]);
+            pageStepsDone.value = PAGE_STEPS_TOTAL;
             startKeepAlive();
         });
 
@@ -3250,6 +3412,8 @@ export default {
                 "click",
                 closeDisplaySettingsOnOutsideClick,
             );
+            window.removeEventListener("keydown", handleShortcut);
+            window.removeEventListener("load", markPageAssetsLoaded);
             stopKeepAlive();
             stopNameTick();
             clearSettleTimers();
@@ -3299,7 +3463,6 @@ export default {
             stopDrawingRow,
             drawHandle,
             handleSpaceBar,
-            goToGrandPrize,
 
             disableTrigger,
             trigger,
@@ -3319,12 +3482,16 @@ export default {
             showDisplaySettings,
             settingsPanel,
             toggleDisplaySettings,
+            pageReady,
+            pageProgress,
             bgImage,
             bgImageInitial,
             drawButtonSize,
             drawButtonStyle,
             undianTopOffset,
             resetUndianTopOffset,
+            drawButtonGap,
+            resetDrawButtonGap,
             tableSize,
             tableFontSize,
             tableCardBg,

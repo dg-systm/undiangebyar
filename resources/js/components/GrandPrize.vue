@@ -406,6 +406,53 @@
                                 >
                                     <label class="form-label fw-semibold mb-0">
                                         <i
+                                            class="fa fa-arrows-alt-v me-1 text-warning"
+                                        ></i>
+                                        Jarak Tombol dari Tabel
+                                    </label>
+                                    <button
+                                        type="button"
+                                        class="btn btn-xs btn-alt-secondary"
+                                        @click="resetDrawButtonGap"
+                                    >
+                                        Reset
+                                    </button>
+                                </div>
+                                <div
+                                    class="d-flex align-items-center gap-2 mt-1"
+                                >
+                                    <input
+                                        type="range"
+                                        class="form-range flex-grow-1"
+                                        min="0"
+                                        max="300"
+                                        step="5"
+                                        v-model.number="drawButtonGap"
+                                    />
+                                    <input
+                                        type="number"
+                                        class="form-control form-control-sm"
+                                        style="width: 84px"
+                                        min="0"
+                                        max="300"
+                                        step="5"
+                                        v-model.number="drawButtonGap"
+                                    />
+                                </div>
+                                <div
+                                    class="text-muted mt-1"
+                                    style="font-size: 0.72rem"
+                                >
+                                    {{ drawButtonGap }} px
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <div
+                                    class="d-flex justify-content-between align-items-center"
+                                >
+                                    <label class="form-label fw-semibold mb-0">
+                                        <i
                                             class="fa fa-font me-1 text-warning"
                                         ></i>
                                         Ukuran Font Tabel
@@ -516,48 +563,23 @@
             </div>
         </aside>
 
-        <header
-            id="page-header"
-            style="background-color: rgba(0, 0, 0, 0) !important"
+        <!-- Progress bar kesiapan halaman: garis tipis di paling atas.
+             Terisi sesuai progres loading yang nyata (aset + data awal);
+             100% = halaman siap digunakan (menyala hijau lalu memudar). -->
+        <div
+            class="page-ready-bar"
+            :class="{ done: pageReady }"
+            role="progressbar"
+            :aria-valuenow="pageProgress"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-label="Kesiapan halaman"
         >
-            <div class="content-header">
-                <div class="space-x-1"></div>
-                <div class="space-x-1">
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-secondary me-1 page-nav-btn"
-                        title="Kembali ke Undian Biasa"
-                        :disabled="pageSwitching"
-                        @click="goToRegularDraw"
-                    >
-                        <span
-                            v-if="pageSwitching"
-                            class="page-nav-spinner"
-                            aria-hidden="true"
-                        ></span>
-                        <i v-else class="fa fa-fw fa-arrow-left"></i>
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-secondary"
-                        data-toggle="layout"
-                        data-action="side_overlay_toggle"
-                        @click="showDisplaySettings = false"
-                    >
-                        <i class="fa fa-fw fa-stream"></i>
-                    </button>
-                    <button
-                        type="button"
-                        class="btn btn-sm btn-alt-warning ms-1 page-nav-btn"
-                        title="Pengaturan Tampilan"
-                        data-settings-toggle
-                        @click="toggleDisplaySettings"
-                    >
-                        <i class="fa fa-fw fa-sliders-h"></i>
-                    </button>
-                </div>
-            </div>
-        </header>
+            <div
+                class="page-ready-bar-fill"
+                :style="{ width: pageProgress + '%' }"
+            ></div>
+        </div>
         <main id="main-container" style="padding-top: unset !important">
             <div class="bg-undian" @click="trigger" :style="backgroundStyle">
                 <div class="bg-black-50">
@@ -673,10 +695,10 @@
                                     </ol>
                                 </section>
 
-                                <div class="text-center draw-button-wrap">
+                                <div class="text-center draw-button-wrap" :style="{ marginTop: drawButtonGap + 'px' }">
                                     <button
                                         type="button"
-                                        class="btn btn-rounded btn-xl fw-semibold animated shake"
+                                        class="btn btn-rounded btn-xl fw-semibold"
                                         id="btnDraw"
                                         :class="drawButtonClass"
                                         @click="drawHandle"
@@ -1029,10 +1051,55 @@
     }
 }
 
-/* Jarak tombol start dari kartu pengundian */
+/* Jarak tombol start dari kartu pengundian (margin-top diatur lewat
+   pengaturan "Jarak Tombol dari Tabel" — drawButtonGap) */
 .draw-button-wrap {
     margin-top: 2.5rem;
     margin-bottom: 1.5rem;
+}
+
+/* Tombol Start: gaya sama persis dengan halaman undian per koordinator */
+#btnDraw {
+    margin-top: 0;
+    border: 0 !important;
+    border-radius: 999px !important;
+    letter-spacing: 0.03em;
+    background: #2563eb !important;
+    color: #fff !important;
+    box-shadow: 0 14px 30px rgba(15, 23, 42, 0.22);
+    transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        filter 0.18s ease;
+    will-change: transform;
+}
+
+/* Tombol Stop: merah seperti halaman referensi */
+#btnDraw.btn-danger {
+    background: #d9453d !important;
+    box-shadow: 0 14px 30px rgba(217, 69, 61, 0.3);
+}
+
+/* Tombol saat menunggu data dari server */
+#btnDraw.btn-warning {
+    background: #f59e0b !important;
+}
+
+#btnDraw:hover:not(:disabled),
+#btnDraw:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 20px 38px rgba(15, 23, 42, 0.26);
+    filter: brightness(1.03);
+}
+
+#btnDraw:active:not(:disabled) {
+    transform: translateY(0);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.2);
+}
+
+#btnDraw:disabled {
+    box-shadow: none;
+    opacity: 0.6;
 }
 
 .tabel {
@@ -1214,26 +1281,36 @@
     }
 }
 
-.page-nav-btn {
-    min-width: 34px;
-    min-height: 31px;
+/* Progress bar kesiapan halaman: terisi sesuai progres loading nyata,
+   menyala hijau penuh sesaat lalu memudar saat halaman siap digunakan. */
+.page-ready-bar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    z-index: 2000;
+    overflow: hidden;
+    background: rgba(255, 255, 255, 0.18);
+    opacity: 1;
+    transition: opacity 0.6s ease 0.5s;
 }
 
-.page-nav-spinner {
-    display: inline-block;
-    width: 0.95rem;
-    height: 0.95rem;
-    border: 2px solid rgba(255, 255, 255, 0.45);
-    border-top-color: #fff;
-    border-radius: 50%;
-    vertical-align: -0.15em;
-    animation: page-nav-spin 0.65s linear infinite;
+.page-ready-bar.done {
+    opacity: 0;
+    pointer-events: none;
 }
 
-@keyframes page-nav-spin {
-    to {
-        transform: rotate(360deg);
-    }
+.page-ready-bar-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 0 3px 3px 0;
+    background: #f59e0b;
+    transition: width 0.3s ease;
+}
+
+.page-ready-bar.done .page-ready-bar-fill {
+    background: #22c55e;
 }
 </style>
 <script>
@@ -1250,8 +1327,8 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
-import bgImage from "@/../images/Grobogan Civic Celebration Banner.webp";
-import bgImageInitial from "@/../images/Gebyar Hadiah Pajak Grobogan.webp";
+import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
+import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
 
 export default {
     components: {
@@ -1849,6 +1926,38 @@ export default {
             localStorage.setItem(
                 "grandPrizeUndianTopOffset",
                 String(DEFAULT_UNDIAN_TOP),
+            );
+        };
+
+        // Jarak tombol Start dari tabel undian (px), tersimpan permanen di
+        // localStorage. Default mengikuti CSS .draw-button-wrap (2.5rem = 40px).
+        const DEFAULT_DRAW_BUTTON_GAP = 40;
+        const storedDrawButtonGap = localStorage.getItem(
+            "grandPrizeDrawButtonGap",
+        );
+        const drawButtonGap = ref(
+            storedDrawButtonGap !== null
+                ? Number(storedDrawButtonGap)
+                : DEFAULT_DRAW_BUTTON_GAP,
+        );
+
+        watch(drawButtonGap, (value) => {
+            const normalized = Math.min(Math.max(Number(value) || 0, 0), 300);
+            if (normalized !== value) {
+                drawButtonGap.value = normalized;
+                return;
+            }
+            localStorage.setItem(
+                "grandPrizeDrawButtonGap",
+                String(normalized),
+            );
+        });
+
+        const resetDrawButtonGap = () => {
+            drawButtonGap.value = DEFAULT_DRAW_BUTTON_GAP;
+            localStorage.setItem(
+                "grandPrizeDrawButtonGap",
+                String(DEFAULT_DRAW_BUTTON_GAP),
             );
         };
 
@@ -2528,6 +2637,67 @@ export default {
             drawHandle();
         };
 
+        // ===== Progress bar kesiapan halaman (garis tipis di paling atas) =====
+        // Progres nyata dalam persen: 1 langkah aset (window load) + 3 langkah
+        // data awal (hadiah, wilayah, stok acakan). 100% = halaman siap.
+        const PAGE_STEPS_TOTAL = 4;
+        const pageStepsDone = ref(0);
+        const pageProgress = computed(() =>
+            Math.min(
+                Math.round((pageStepsDone.value / PAGE_STEPS_TOTAL) * 100),
+                100,
+            ),
+        );
+        const pageReady = computed(() => pageProgress.value >= 100);
+        const completePageStep = () => {
+            pageStepsDone.value = Math.min(
+                pageStepsDone.value + 1,
+                PAGE_STEPS_TOTAL,
+            );
+        };
+        const markPageAssetsLoaded = completePageStep;
+        // Jaring pengaman: bila data awal menggantung (server lambat setelah
+        // standby), progress bar tetap mencapai 100% setelah 8 detik.
+        const PAGE_READY_FALLBACK_MS = 8000;
+
+        // ===== Shortcut keyboard (pengganti 3 tombol di pojok kanan atas) =====
+        // "1" = link ke halaman Grand Prize
+        // "2" = link ke halaman Undian per Koordinator
+        // "u" = buka/tutup sidebar Pengaturan Grand Prize
+        // "p" = buka/tutup panel Pengaturan Tampilan
+        const isTypingTarget = (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) return false;
+            return (
+                ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) ||
+                target.isContentEditable
+            );
+        };
+
+        const handleShortcut = (event) => {
+            if (event.ctrlKey || event.altKey || event.metaKey) return;
+            if (isTypingTarget(event)) return;
+
+            const key = String(event.key || "").toLowerCase();
+            if (key === "1") {
+                // Link ke halaman Grand Prize — kita sudah di halaman ini,
+                // jadi tidak berpindah agar sesi undian tidak termuat ulang.
+                goToPage("/grand-prize", true);
+            } else if (key === "2") {
+                // Link ke halaman Undian per Koordinator.
+                goToPage("/", false);
+            } else if (key === "u") {
+                // Sama dengan tombol header sebelumnya: tutup panel Pengaturan
+                // Tampilan lalu toggle sidebar utama lewat API Codebase.
+                showDisplaySettings.value = false;
+                if (window.Codebase?.layout) {
+                    window.Codebase.layout("side_overlay_toggle");
+                }
+            } else if (key === "p") {
+                toggleDisplaySettings();
+            }
+        };
+
         const saveSetting = async () => {
             if (settingError.value) {
                 alert(settingError.value);
@@ -2595,10 +2765,13 @@ export default {
             // optional click trigger
         };
 
-        const goToRegularDraw = () => {
-            if (pageSwitching.value) return;
+        // Navigasi antar halaman (pengganti tombol header). Bila sudah
+        // berada di halaman tujuan, tidak melakukan apa-apa agar sesi
+        // undian yang sedang berjalan tidak ikut termuat ulang.
+        const goToPage = (path, isCurrentPage) => {
+            if (pageSwitching.value || isCurrentPage) return;
             pageSwitching.value = true;
-            window.location.href = "/";
+            window.location.href = path;
         };
 
         const getOptionsPrize = async () => {
@@ -2666,9 +2839,26 @@ export default {
                 "click",
                 closeDisplaySettingsOnOutsideClick,
             );
-            getOptionsPrize();
-            getWilayah();
-            getScrambleStock();
+            window.addEventListener("keydown", handleShortcut);
+            window.addEventListener("load", markPageAssetsLoaded);
+            // Bila window load sudah terlewat saat komponen terpasang.
+            if (document.readyState === "complete") {
+                markPageAssetsLoaded();
+            }
+            setTimeout(() => {
+                pageStepsDone.value = PAGE_STEPS_TOTAL;
+            }, PAGE_READY_FALLBACK_MS);
+
+            // Data awal diambil dulu: setiap data yang selesai menaikkan
+            // persentase progress bar; 100% berarti halaman siap digunakan.
+            const trackStep = (promise) =>
+                Promise.resolve(promise).finally(completePageStep);
+            await Promise.allSettled([
+                trackStep(getOptionsPrize()),
+                trackStep(getWilayah()),
+                trackStep(getScrambleStock()),
+            ]);
+            pageStepsDone.value = PAGE_STEPS_TOTAL;
             startKeepAlive();
             window.addEventListener("keydown", spaceKeyHandler);
         });
@@ -2678,6 +2868,8 @@ export default {
             stopScramble();
             undianList.value.forEach((row) => stopDrawingRow(row));
             window.removeEventListener("keydown", spaceKeyHandler);
+            window.removeEventListener("keydown", handleShortcut);
+            window.removeEventListener("load", markPageAssetsLoaded);
             document.removeEventListener(
                 "click",
                 closeDisplaySettingsOnOutsideClick,
@@ -2721,7 +2913,8 @@ export default {
             resetTableFontSize,
             undianTopOffset,
             resetUndianTopOffset,
-            goToRegularDraw,
+            drawButtonGap,
+            resetDrawButtonGap,
             maskAlamat,
 
             disableTrigger,
@@ -2742,6 +2935,8 @@ export default {
             showDisplaySettings,
             settingsPanel,
             toggleDisplaySettings,
+            pageReady,
+            pageProgress,
         };
     },
 };

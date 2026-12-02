@@ -34,6 +34,9 @@
                     Nama Pemilik
                 </th>
                 <th align="left">
+                    Nomor HP
+                </th>
+                <th align="left">
                     Alamat
                 </th>
                 <th align="left">
@@ -58,6 +61,9 @@
                 </td>
                 <td>
                     {{ $item->kendaraan->nama }}
+                </td>
+                <td>
+                    {{ $item->kendaraan->no_hp ?? '-' }}
                 </td>
                 <td>
                     {{ $item->kendaraan->alamat }}

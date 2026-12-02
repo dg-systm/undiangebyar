@@ -39,6 +39,9 @@ class WinnersRelationManager extends RelationManager
                 Placeholder::make('kendaraan.alamat')
                     ->label('Alamat')
                     ->content(fn($record) => $record->kendaraan->alamat),
+                Placeholder::make('kendaraan.no_hp')
+                    ->label('Nomor HP')
+                    ->content(fn($record) => $record->kendaraan->no_hp ?? '-'),
                 Placeholder::make('kendaraan.lokasi')
                     ->label('Lokasi')
                     ->content(fn($record) => $record->kendaraan->lokasi),
@@ -71,6 +74,7 @@ class WinnersRelationManager extends RelationManager
                 TextColumn::make('kendaraan.masked_no_polisi')->label('Nomor Polisi'),
                 TextColumn::make('kendaraan.roda')->label('Roda'),
                 TextColumn::make('kendaraan.nama')->label('Nama Pemilik'),
+                TextColumn::make('kendaraan.no_hp')->label('Nomor HP')->placeholder('-'),
                 TextColumn::make('kendaraan.lokasi')->label('Samsat'),
                 TextColumn::make('kendaraan.alamat')->label('Alamat'),
                 TextColumn::make('prize.name')->label('Hadiah')->default('-'),

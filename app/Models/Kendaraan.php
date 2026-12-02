@@ -14,6 +14,7 @@ class Kendaraan extends Model
         'no_polisi',
         'nama',
         'alamat',
+        'no_hp',
         'id_kecamatan',
         'id_kelurahan',
         'id_lokasi',

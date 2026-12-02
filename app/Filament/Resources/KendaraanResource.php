@@ -39,7 +39,10 @@ class KendaraanResource extends Resource
     {
         return $form
             ->schema([
-                //
+                Forms\Components\TextInput::make('no_hp')
+                    ->label('Nomor HP')
+                    ->tel()
+                    ->maxLength(25),
             ]);
     }
 
@@ -49,6 +52,7 @@ class KendaraanResource extends Resource
             ->columns([
                 TextColumn::make('no_polisi')->label('Nomor Polisi'),
                 TextColumn::make('nama')->label('Nama'),
+                TextColumn::make('no_hp')->label('Nomor HP')->placeholder('-'),
                 TextColumn::make('alamat')->label('alamat'),
                 TextColumn::make('roda')->label('Roda'),
                 TextColumn::make('warna_tnkb')->label('TNKB'),
