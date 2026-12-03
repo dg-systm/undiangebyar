@@ -314,6 +314,71 @@ class Wilayah
     }
 
     /**
+     * Nama kecamatan berdasarkan id_kecamatan pada data kendaraan.
+     */
+    public static function kecamatanName(?string $id): ?string
+    {
+        $maps = static::nameMaps();
+
+        return $maps['kecamatan'][(string) $id] ?? null;
+    }
+
+    /**
+     * Nama kelurahan berdasarkan id_kelurahan pada data kendaraan.
+     */
+    public static function kelurahanName(?string $id): ?string
+    {
+        $maps = static::nameMaps();
+
+        return $maps['kelurahan'][(string) $id] ?? null;
+    }
+
+    /**
+     * Peta ID => nama kecamatan & kelurahan dari seluruh mapping wilayah.
+     * Dibangun sekali per request agar lookup data kendaraan tetap ringan.
+     *
+     * @return array{
+     *     kecamatan: array<string, string>,
+     *     kelurahan: array<string, string>
+     * }
+     */
+    protected static function nameMaps(): array
+    {
+        static $maps = null;
+
+        if ($maps !== null) {
+            return $maps;
+        }
+
+        $maps = [
+            'kecamatan' => [],
+            'kelurahan' => [],
+        ];
+
+        foreach (static::mapping() as $info) {
+            foreach (($info['samsat'] ?? []) as $samsat) {
+                foreach (($samsat['kecamatan'] ?? []) as $kecId => $kec) {
+                    $kecId = (string) $kecId;
+
+                    if (!isset($maps['kecamatan'][$kecId])) {
+                        $maps['kecamatan'][$kecId] = (string) ($kec['nama'] ?? $kecId);
+                    }
+
+                    foreach (($kec['kelurahan'] ?? []) as $kelId => $kelName) {
+                        $kelId = (string) $kelId;
+
+                        if (!isset($maps['kelurahan'][$kelId])) {
+                            $maps['kelurahan'][$kelId] = (string) $kelName;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $maps;
+    }
+
+    /**
      * Kode plat daerah aktif (mis. "Plat AD" -> ["AD"]) untuk animasi
      * pengundian. Sumber: mapping wilayah berdasarkan Kabupaten/Kota aktif
      * (.env APP_KABKOTA).

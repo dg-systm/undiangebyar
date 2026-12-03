@@ -144,7 +144,10 @@ class DrawController extends Controller
             ], 422);
         }
 
-        $spWinners = $this->drawingService->getWinnerCandidates(999, '', $required, 10, $isBbnkb);
+        $spWinners = $this->drawingService
+            ->getWinnerCandidates(999, '', $required, 10, $isBbnkb)
+            ->take($required)
+            ->values();
 
         if ($spWinners->count() < $required) {
             return response()->json([
@@ -159,9 +162,28 @@ class DrawController extends Controller
             ->unique()
             ->values();
 
-        if ($selectedIds->count() < $required) {
+        // Kunci undian adalah kupon (id_kendaraan), bukan id baris. Ini
+        // mencegah kupon yang sama menerima dua hadiah bila data kendaraan
+        // memiliki baris ganda.
+        $selectedCoupons = $spWinners
+            ->pluck('id_kendaraan')
+            ->map(fn ($id) => (string) $id)
+            ->filter()
+            ->unique()
+            ->values();
+
+        if (
+            $selectedIds->count() < $required ||
+            $selectedCoupons->count() < $required
+        ) {
             return response()->json([
-                'message' => "Gagal memilih kendaraan yang cukup. Coba lagi."
+                'message' => "Gagal memilih kupon yang cukup. Coba lagi."
+            ], 422);
+        }
+
+        if (Winner::whereIn('id_kendaraan', $selectedCoupons)->exists()) {
+            return response()->json([
+                'message' => "Hasil SP mengandung kupon yang sudah menang. Coba lagi."
             ], 422);
         }
 

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Wilayah;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
@@ -36,8 +37,26 @@ class Kendaraan extends Model
     ];
 
     protected $appends = [
-        'masked_no_polisi'
+        'masked_no_polisi',
+        'kecamatan',
+        'kelurahan',
     ];
+
+    /**
+     * Nama kecamatan hasil konversi id_kecamatan (bukan kolom database).
+     */
+    public function getKecamatanAttribute(): ?string
+    {
+        return Wilayah::kecamatanName($this->attributes['id_kecamatan'] ?? null);
+    }
+
+    /**
+     * Nama kelurahan hasil konversi id_kelurahan (bukan kolom database).
+     */
+    public function getKelurahanAttribute(): ?string
+    {
+        return Wilayah::kelurahanName($this->attributes['id_kelurahan'] ?? null);
+    }
 
     public function getMaskedNoPolisiAttribute()
     {

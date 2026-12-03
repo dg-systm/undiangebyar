@@ -875,6 +875,73 @@
                                         }}
                                     </span>
                                 </div>
+
+                                <!-- VOLUME PER JENIS SUARA -->
+                                <div class="mt-3 pt-3 border-top">
+                                    <div
+                                        class="d-flex justify-content-between align-items-center mb-1"
+                                    >
+                                        <span
+                                            class="fw-semibold"
+                                            style="font-size: 0.76rem"
+                                        >
+                                            <i
+                                                class="fa fa-sliders me-1 text-primary"
+                                            ></i>
+                                            Volume Tiap Suara
+                                        </span>
+                                        <button
+                                            type="button"
+                                            class="btn btn-xs btn-alt-secondary"
+                                            @click="resetSoundVolumes"
+                                        >
+                                            Reset
+                                        </button>
+                                    </div>
+                                    <div
+                                        v-for="field in soundVolumeFields"
+                                        :key="field.key"
+                                        class="mb-2"
+                                    >
+                                        <div
+                                            class="d-flex justify-content-between align-items-center"
+                                        >
+                                            <label
+                                                class="form-label mb-0"
+                                                style="font-size: 0.76rem"
+                                            >
+                                                <i
+                                                    class="fa me-1 text-muted"
+                                                    :class="field.icon"
+                                                ></i>
+                                                {{ field.label }}
+                                            </label>
+                                            <span
+                                                class="text-muted"
+                                                style="font-size: 0.72rem"
+                                            >
+                                                {{ soundVolumes[field.key] }}%
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            class="form-range"
+                                            min="0"
+                                            max="100"
+                                            step="1"
+                                            v-model.number="
+                                                soundVolumes[field.key]
+                                            "
+                                        />
+                                    </div>
+                                    <div
+                                        class="text-muted"
+                                        style="font-size: 0.7rem"
+                                    >
+                                        Atur keseimbangan musik, nada reveal,
+                                        fanfare, dan efek tombol.
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- BACKGROUND POSTER & HALAMAN UNDIAN -->
@@ -1671,6 +1738,15 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
+import { createDrawMusicPlayer } from "../drawMusic";
+import {
+    soundVolumes,
+    SOUND_VOLUME_FIELDS,
+    resetSoundVolumes,
+    soundVolumeScale,
+    REVEAL_BASE_VOLUME,
+    REVEAL_TONE_DURATION,
+} from "../audioSettings";
 import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
 import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
 
@@ -1763,6 +1839,22 @@ export default {
             return AC;
         };
 
+        // ===== Musik pengundian =====
+        // Loop drum roll berbasis AudioBuffer (mulus di level sample).
+        // Efek akhir (nada pendaratan + fanfare) tetap memakai Web Audio.
+        const drawMusicPlayer = createDrawMusicPlayer({
+            ensureContext: audioCtx,
+            isEnabled: () => soundOn.value,
+        });
+        const startDrawMusic = drawMusicPlayer.start;
+        const stopDrawMusic = drawMusicPlayer.stop;
+
+        // Slider volume musik langsung mengubah gain drum yang sedang main.
+        watch(
+            () => soundVolumes.music,
+            () => drawMusicPlayer.applyVolume(),
+        );
+
         // Nada pendek dengan peluruhan eksponensial.
         // `force` memainkan nada walau suara dimatikan (untuk tombol Test).
         const tone = (f, d, type, v, f2, force = false) => {
@@ -1785,9 +1877,29 @@ export default {
             }
         };
 
+        // Nada reveal per baris; volume mengikuti pengaturan "Nada Reveal".
+        const revealTone = (index = 0) => {
+            const scale = soundVolumeScale("reveal");
+            if (scale <= 0) return;
+
+            const rowIndex = Number(index);
+            const offset =
+                Number.isInteger(rowIndex) && rowIndex >= 0 ? rowIndex : 0;
+            tone(
+                520 + offset * 14,
+                REVEAL_TONE_DURATION,
+                "triangle",
+                REVEAL_BASE_VOLUME * scale,
+            );
+        };
+
         // Nada "terompet": dua sawtooth detune lewat lowpass yang menyapu
         // naik lalu turun, dengan getar (vibrato) tipis.
         const trp = (f, t, d, v) => {
+            // Volume fanfare mengikuti pengaturan "Fanfare Akhir".
+            const level = v * soundVolumeScale("fanfare");
+            if (level <= 0) return;
+
             const g = AC.createGain(),
                 lp = AC.createBiquadFilter(),
                 lfo = AC.createOscillator(),
@@ -1798,8 +1910,8 @@ export default {
             lp.frequency.linearRampToValueAtTime(f * 7, t + 0.07);
             lp.frequency.linearRampToValueAtTime(f * 4, t + d);
             g.gain.setValueAtTime(0.0001, t);
-            g.gain.linearRampToValueAtTime(v, t + 0.03);
-            g.gain.setValueAtTime(v, t + Math.max(0.04, d - 0.08));
+            g.gain.linearRampToValueAtTime(level, t + 0.03);
+            g.gain.setValueAtTime(level, t + Math.max(0.04, d - 0.08));
             g.gain.linearRampToValueAtTime(0.0001, t + d);
             lfo.frequency.value = 5.5;
             lg.gain.setValueAtTime(0, t);
@@ -1822,6 +1934,10 @@ export default {
 
         // Nada bel: gabungan parsial sine [1, 2.01, 2.76, 5.4].
         const bel = (f, t, d, v) => {
+            // Volume fanfare mengikuti pengaturan "Fanfare Akhir".
+            const level = (v || 0.06) * soundVolumeScale("fanfare");
+            if (level <= 0) return;
+
             [[1, 1], [2.01, 0.4], [2.76, 0.3], [5.4, 0.12]].forEach(
                 ([r, a]) => {
                     const o = AC.createOscillator();
@@ -1830,7 +1946,7 @@ export default {
                     o.frequency.value = f * r;
                     g.gain.setValueAtTime(0.0001, t);
                     g.gain.linearRampToValueAtTime(
-                        (v || 0.06) * a,
+                        level * a,
                         t + 0.005,
                     );
                     g.gain.exponentialRampToValueAtTime(
@@ -1878,7 +1994,13 @@ export default {
         const toggleSound = () => {
             soundOn.value = !soundOn.value;
             localStorage.setItem("undianSound", soundOn.value ? "1" : "0");
-            if (soundOn.value) audioCtx();
+            if (soundOn.value) {
+                audioCtx();
+                // Bila pengundian sedang berjalan, lanjutkan drum roll.
+                if (drawing.value && !settling.value) startDrawMusic();
+            } else {
+                stopDrawMusic();
+            }
         };
 
         // Buka kunci AudioContext sejak interaksi pertama di halaman:
@@ -1886,6 +2008,9 @@ export default {
         // Start diklik, beberapa bunyi awal bisa hilang.
         const unlockAudio = () => {
             audioCtx();
+            // Muat & decode musik sejak interaksi pertama agar Start
+            // langsung berbunyi tanpa menunggu unduhan file.
+            drawMusicPlayer.preload();
             window.removeEventListener("pointerdown", unlockAudio);
             window.removeEventListener("keydown", unlockAudio);
         };
@@ -1896,19 +2021,19 @@ export default {
         // fanfare kemenangan. Dimainkan walau suara sedang dimatikan.
         const testSound = () => {
             audioCtx();
+            const effectsScale = soundVolumeScale("effects");
             [0, 100, 200, 300].forEach((ms) =>
-                setTimeout(
-                    () =>
-                        tone(
-                            900 + Math.random() * 500,
-                            0.03,
-                            "triangle",
-                            0.02,
-                            null,
-                            true,
-                        ),
-                    ms,
-                ),
+                setTimeout(() => {
+                    if (effectsScale <= 0) return;
+                    tone(
+                        900 + Math.random() * 500,
+                        0.03,
+                        "triangle",
+                        0.02 * effectsScale,
+                        null,
+                        true,
+                    );
+                }, ms),
             );
             setTimeout(() => chime(true), 450);
         };
@@ -2155,7 +2280,8 @@ export default {
         );
 
         const backgroundStyle = computed(() => ({
-            backgroundImage: `url(${currentBgImage.value})`,
+            // Nama file default mengandung spasi, jadi URL wajib dikutip.
+            backgroundImage: `url("${currentBgImage.value}")`,
             backgroundSize: `${currentBgSize.value}%`,
         }));
 
@@ -2227,7 +2353,42 @@ export default {
             );
         };
 
+        // Tutup semua sidebar/panel yang sedang terbuka. Dipakai hotkey Esc
+        // agar operator bisa langsung kembali ke tampilan undian.
+        const closeOpenSidebars = () => {
+            let closed = false;
+
+            if (showDisplaySettings.value) {
+                showDisplaySettings.value = false;
+                closed = true;
+            }
+
+            const page = document.getElementById("page-container");
+            const sideOverlay = document.getElementById("side-overlay");
+            if (
+                page?.classList.contains("side-overlay-o") ||
+                sideOverlay?.classList.contains("side-overlay-o")
+            ) {
+                if (window.Codebase?.layout) {
+                    window.Codebase.layout("side_overlay_close");
+                }
+                // Fallback bila Codebase belum/tidak memuat API layout.
+                page?.classList.remove("side-overlay-o");
+                sideOverlay?.classList.remove("side-overlay-o");
+                closed = true;
+            }
+
+            return closed;
+        };
+
         const handleShortcut = (event) => {
+            // Esc selalu menutup sidebar yang terbuka, termasuk saat fokus
+            // sedang berada di input di dalam sidebar.
+            if (event.key === "Escape" || event.code === "Escape") {
+                if (closeOpenSidebars()) event.preventDefault();
+                return;
+            }
+
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             if (isTypingTarget(event)) return;
 
@@ -2678,8 +2839,8 @@ export default {
         let recoveryInFlight = null;
 
         const spinTick = () => {
-            // Bunyi "tek-tek" mesin slot, sinkron dengan pergantian nama.
-            tone(900 + Math.random() * 500, 0.03, "triangle", 0.014);
+            // Ticker ini hanya mengganti nama acak. Suara pengundian
+            // sepenuhnya berasal dari loop drum roll (startDrawMusic).
             undianList.value.forEach((row) => {
                 if (row.spinning && !row.revealed) {
                     row.spinName = randomName();
@@ -2687,17 +2848,17 @@ export default {
             });
         };
 
-        // Ticker nama acak; tick pertama langsung dibunyikan agar suara
+        // Ticker nama acak + musik drum roll. Musik langsung diputar agar
         // terdengar tepat saat tombol Start ditekan.
         const startNameTick = () => {
             if (nameTick) return;
-            // Tick pertama langsung dimainkan (bukan menunggu interval).
-            tone(900 + Math.random() * 500, 0.03, "triangle", 0.014);
+            startDrawMusic();
             nameTick = setInterval(spinTick, 70);
             spinTick();
         };
 
         const stopNameTick = () => {
+            stopDrawMusic();
             if (!nameTick) return;
             clearInterval(nameTick);
             nameTick = null;
@@ -2976,6 +3137,9 @@ export default {
         const playEndChime = () => {
             if (chimeFired) return;
             chimeFired = true;
+            // Drum roll terus berbunyi selama hasil mendarat dan baru
+            // berhenti tepat saat fanfare akhir mulai.
+            stopDrawMusic();
             chime();
         };
 
@@ -3030,7 +3194,7 @@ export default {
             const g = undianList.value.indexOf(item);
             if (g >= 0) {
                 const per = Math.max(Number(form.winnersPerPage) || 1, 1);
-                tone(520 + (g % per) * 14, 0.08, "triangle", 0.05);
+                revealTone(g % per);
             }
 
             if (
@@ -3095,9 +3259,15 @@ export default {
         // Samsat ditandai sudah diundi. Confetti meledak di akhir settle.
         const finishDraw = () => {
             // Benturan tombol stop + bunyi klik (persis referensi).
-            tone(140, 0.2, "sine", 0.14, 50);
-            tone(1700, 0.04, "square", 0.02);
+            const effectsScale = soundVolumeScale("effects");
+            if (effectsScale > 0) {
+                tone(140, 0.2, "sine", 0.14 * effectsScale, 50);
+                tone(1700, 0.04, "square", 0.02 * effectsScale);
+            }
 
+            // Drum roll sengaja tidak dihentikan di sini: musik terus
+            // berjalan selama hasil mendarat dan berhenti saat fanfare
+            // akhir mulai (lihat playEndChime).
             settling.value = true;
             parseWinner();
             settleWinners();
@@ -3473,6 +3643,9 @@ export default {
             soundOn,
             toggleSound,
             testSound,
+            soundVolumes,
+            soundVolumeFields: SOUND_VOLUME_FIELDS,
+            resetSoundVolumes,
             currentBgImage,
             customBgImages,
             customBgSizes,

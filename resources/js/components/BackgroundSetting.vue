@@ -328,7 +328,7 @@ export default {
         });
 
         const canvasStyle = computed(() => ({
-            backgroundImage: backgroundForMode.value ? `url(${backgroundForMode.value})` : 'none',
+            backgroundImage: backgroundForMode.value ? `url("${backgroundForMode.value}")` : 'none',
             backgroundSize: `${activeSlot.value.size}%`,
             transform: `translate(-50%, -50%) scale(${scale.value})`,
         }));

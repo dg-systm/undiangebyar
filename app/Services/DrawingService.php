@@ -86,6 +86,10 @@ class DrawingService
      * mengacak dengan ORDER BY NEWID(). Pemanggilan tetap diulang beberapa
      * kali sebagai pengaman bila sebagian hasil harus dibuang (mis. ID yang
      * sudah dipakai pada penarikan sebelumnya).
+     *
+     * Deduplikasi memakai id_kendaraan, bukan id baris kendaraans. Satu
+     * id_kendaraan dapat memiliki beberapa baris (kupon ganda) dan baris-
+     * baris itu tidak boleh menghasilkan dua hadiah untuk kupon yang sama.
      */
     public function getWinnerCandidates(int $idLokasi, ?string $idKecamatan, int $required, int $maxAttempts = 10, bool $isBbnkb = false, array $excludeIds = []): Collection
     {
@@ -100,7 +104,8 @@ class DrawingService
             $collected = $collected
                 ->merge($rows)
                 ->reject(fn($row) => in_array((int) $row->id, $excludeIds, true))
-                ->unique('id')
+                ->unique(fn($row) => (string) ($row->id_kendaraan ?? $row->id))
+                ->take($required)
                 ->values();
 
             if ($collected->count() === $before) {
@@ -171,6 +176,7 @@ class DrawingService
         $prizePool = $this->buildPrizePool($prizes, $totalWinner);
         $selectedVehicles = [];
         $selectedVehicleIds = [];
+        $selectedCouponIds = [];
 
         foreach ($samsats as $samsat) {
             $samsatIds = $this->getSamsatIds($samsat);
@@ -197,7 +203,7 @@ class DrawingService
 
             $spWinners = collect($samsatIds)
                 ->flatMap(fn($samsatId) => $this->getWinnerCandidates($samsatId, '', $totalWinnerPerSamsat, 10, $isBbnkb))
-                ->unique('id')
+                ->unique(fn($row) => (string) ($row->id_kendaraan ?? $row->id))
                 ->shuffle()
                 ->take($totalWinnerPerSamsat)
                 ->values();
@@ -218,23 +224,34 @@ class DrawingService
                 ->unique()
                 ->values();
 
-            if ($pickedIds->count() < $totalWinnerPerSamsat) {
+            $pickedCoupons = $spWinners
+                ->pluck('id_kendaraan')
+                ->map(fn($id) => (string) $id)
+                ->filter()
+                ->unique()
+                ->values();
+
+            if (
+                $pickedIds->count() < $totalWinnerPerSamsat ||
+                $pickedCoupons->count() < $totalWinnerPerSamsat
+            ) {
                 $draw?->delete();
 
                 return [
-                    'message' => "Hasil SP untuk Samsat {$samsat} tidak valid atau mengandung kendaraan duplikat.",
+                    'message' => "Hasil SP untuk Samsat {$samsat} tidak valid atau mengandung kupon duplikat.",
                     'status'  => 422,
                 ];
             }
 
-            $duplicateWinnerExists = Winner::whereIn('kendaraan_id', $pickedIds)->exists();
-            $duplicateInCurrentDraw = $pickedIds->intersect($selectedVehicleIds)->isNotEmpty();
+            $duplicateWinnerExists = Winner::whereIn('id_kendaraan', $pickedCoupons)->exists();
+            $duplicateInCurrentDraw = $pickedCoupons->intersect($selectedCouponIds)->isNotEmpty()
+                || $pickedIds->intersect($selectedVehicleIds)->isNotEmpty();
 
             if ($duplicateWinnerExists || $duplicateInCurrentDraw) {
                 $draw?->delete();
 
                 return [
-                    'message' => "Hasil SP untuk Samsat {$samsat} mengandung kendaraan yang sudah menang.",
+                    'message' => "Hasil SP untuk Samsat {$samsat} mengandung kupon yang sudah menang.",
                     'status'  => 422,
                 ];
             }
@@ -256,6 +273,7 @@ class DrawingService
 
                 $selectedVehicles[] = $vehicle;
                 $selectedVehicleIds[] = $pickedId;
+                $selectedCouponIds[] = (string) $vehicle->id_kendaraan;
             }
         }
 

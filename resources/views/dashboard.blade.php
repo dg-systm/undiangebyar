@@ -31,6 +31,9 @@
             year: "{{ date('Y') }}",
             kabkota: "{{ $namaWilayah }}",
             winnersPerPage: {{ (int) config('wilayah.winners_per_page', 5) }},
+            // URL musik pengundian memakai asset() agar tetap benar saat
+            // aplikasi dijalankan dari subfolder/domain lain.
+            drawMusicUrl: "{{ asset('audio/drum-roll-loop-undian.mp3') }}",
             // Kode plat daerah aktif (dari .env APP_KABKOTA) untuk animasi
             // pengundian — tersedia sejak halaman dimuat.
             platDaerah: {!! json_encode($platDaerah) !!},

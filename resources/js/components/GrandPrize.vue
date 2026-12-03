@@ -544,6 +544,73 @@
                                         }}
                                     </span>
                                 </div>
+
+                                <!-- VOLUME PER JENIS SUARA -->
+                                <div class="mt-3 pt-3 border-top">
+                                    <div
+                                        class="d-flex justify-content-between align-items-center mb-1"
+                                    >
+                                        <span
+                                            class="fw-semibold"
+                                            style="font-size: 0.76rem"
+                                        >
+                                            <i
+                                                class="fa fa-sliders me-1 text-warning"
+                                            ></i>
+                                            Volume Tiap Suara
+                                        </span>
+                                        <button
+                                            type="button"
+                                            class="btn btn-xs btn-alt-secondary"
+                                            @click="resetSoundVolumes"
+                                        >
+                                            Reset
+                                        </button>
+                                    </div>
+                                    <div
+                                        v-for="field in soundVolumeFields"
+                                        :key="field.key"
+                                        class="mb-2"
+                                    >
+                                        <div
+                                            class="d-flex justify-content-between align-items-center"
+                                        >
+                                            <label
+                                                class="form-label mb-0"
+                                                style="font-size: 0.76rem"
+                                            >
+                                                <i
+                                                    class="fa me-1 text-muted"
+                                                    :class="field.icon"
+                                                ></i>
+                                                {{ field.label }}
+                                            </label>
+                                            <span
+                                                class="text-muted"
+                                                style="font-size: 0.72rem"
+                                            >
+                                                {{ soundVolumes[field.key] }}%
+                                            </span>
+                                        </div>
+                                        <input
+                                            type="range"
+                                            class="form-range"
+                                            min="0"
+                                            max="100"
+                                            step="1"
+                                            v-model.number="
+                                                soundVolumes[field.key]
+                                            "
+                                        />
+                                    </div>
+                                    <div
+                                        class="text-muted"
+                                        style="font-size: 0.7rem"
+                                    >
+                                        Atur keseimbangan musik, nada reveal,
+                                        fanfare, dan efek tombol.
+                                    </div>
+                                </div>
                             </div>
 
                             <!-- BACKGROUND POSTER & HALAMAN GRAND PRIZE -->
@@ -595,7 +662,7 @@
                                 >
                                     <ol class="gp-list">
                                         <li
-                                            v-for="item in undianList"
+                                            v-for="(item, index) in undianList"
                                             :key="item.id"
                                             class="gp-row"
                                             :class="{
@@ -603,9 +670,6 @@
                                                 lock: item.revealed,
                                             }"
                                         >
-                                            <span class="gp-no">{{
-                                                item.id
-                                            }}</span>
                                             <div class="plate-cell">
                                                 <PlateReel
                                                     :prefix="item.kodeWilayah"
@@ -621,13 +685,12 @@
                                                         !item.revealed
                                                     "
                                                     :settle-delay="0"
-                                                    @landed="onPlateLanded"
+                                                    @landed="
+                                                        onPlateLanded(index)
+                                                    "
                                                 />
                                             </div>
                                             <article class="ktp">
-                                                <div class="ktp-top">
-                                                    PROVINSI JAWA TENGAH
-                                                </div>
                                                 <dl class="ktp-fields">
                                                     <div>
                                                         <dt>Nama</dt>
@@ -640,20 +703,28 @@
                                                             }}
                                                         </dd>
                                                     </div>
-                                                    <div>
+                                                    <div class="ktp-alamat">
                                                         <dt>Alamat</dt>
-                                                        <dd>
+                                                        <dd
+                                                            :title="
+                                                                item.revealed
+                                                                    ? formatAlamat(
+                                                                          item,
+                                                                      )
+                                                                    : item.dispAlamat
+                                                            "
+                                                        >
                                                             {{
                                                                 item.revealed
-                                                                    ? maskAlamat(
-                                                                          item.alamat,
+                                                                    ? formatAlamat(
+                                                                          item,
                                                                       )
                                                                     : item.dispAlamat
                                                             }}
                                                         </dd>
                                                     </div>
                                                     <div>
-                                                        <dt>Kecamatan</dt>
+                                                        <dt>Lokasi Samsat</dt>
                                                         <dd>
                                                             {{
                                                                 item.revealed
@@ -677,7 +748,6 @@
                                                 </dl>
                                             </article>
                                             <aside class="prize">
-                                                <small>Hadiah</small>
                                                 <strong>{{
                                                     item.prize?.description ||
                                                     item.prize?.name ||
@@ -765,7 +835,7 @@
 }
 
 /* ====== Hasil undian: gaya referensi grand-prize-1-halaman ======
-   Baris kartu: nomor urut, plat nomor, kartu KTP, kartu hadiah.
+   Baris kartu: plat nomor, kartu KTP, kartu hadiah.
    Semua ukuran memakai em mengikuti --gp-card-fs agar pengaturan
    "Ukuran Font Tabel" tetap berfungsi. */
 .gp {
@@ -796,23 +866,9 @@
 
 .gp-row {
     display: grid;
-    grid-template-columns: 2.4em 15.6em 1fr 10.6em;
+    grid-template-columns: 15.6em 1fr 10.6em;
     gap: 1em;
     align-items: stretch;
-}
-
-/* nomor urut */
-.gp-no {
-    align-self: center;
-    width: 2.4em;
-    height: 2.4em;
-    border-radius: 50%;
-    background: #fff;
-    color: #0b4fc2;
-    display: grid;
-    place-items: center;
-    font-weight: 700;
-    box-shadow: 0 0.2em 0.5em rgba(8, 30, 90, 0.25);
 }
 
 /* sel plat nomor: menampung PlateReel (animasi slot tetap dipakai) */
@@ -881,21 +937,13 @@
     overflow: hidden;
 }
 
-.ktp-top {
-    text-align: center;
-    font-size: 0.75em;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    margin-bottom: 0.3em;
-    color: #0b1626;
-}
-
 .ktp-fields {
     margin: 0;
     display: grid;
-    /* Nama diberi ruang paling lebar; alamat, kecamatan, dan roda
-       dipadatkan ke kanan agar tidak menggeser bentuk kartu. */
-    grid-template-columns: 1.5fr 1.4fr 0.8fr 0.45fr;
+    /* Alamat diberi ruang paling lebar karena memuat alamat tersensor
+       beserta kelurahan dan kecamatan; lokasi Samsat dan roda dipadatkan
+       ke kanan agar tidak menggeser bentuk kartu. */
+    grid-template-columns: 1.1fr 2.1fr 1fr 0.4fr;
     gap: 0.35em 0.875em;
 }
 
@@ -924,6 +972,20 @@
     text-overflow: ellipsis;
 }
 
+/* Alamat memuat alamat tersensor + kelurahan + kecamatan, jadi diberi
+   ruang hingga dua baris agar kelurahan dan kecamatan tetap terbaca.
+   Tinggi dikunci 2 baris (2 x line-height 1.25) agar baris pemenang
+   tidak naik-turun saat alamat hanya 1 baris atau teks acak berganti. */
+.ktp-alamat dd {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    height: 2.5em;
+    max-height: 2.5em;
+}
+
 /* ---------- kartu hadiah ---------- */
 .prize {
     background: rgba(255, 255, 255, 0.94);
@@ -938,16 +1000,6 @@
     justify-content: center;
     align-items: center;
     gap: 0.15em;
-}
-
-.prize small {
-    font-size: 0.75em;
-    font-weight: 600;
-    color: #1f4266;
-    max-width: 100%;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 .prize strong {
@@ -1010,17 +1062,17 @@
 /* tablet */
 @media (max-width: 980px) {
     .gp-row {
-        grid-template-columns: 2.4em 1fr 10.6em;
+        grid-template-columns: 1fr 10.6em;
         row-gap: 0.5em;
     }
 
     .plate-cell {
-        grid-column: 2 / -1;
+        grid-column: 1 / -1;
         max-width: 15.6em;
     }
 
     .gp-row .ktp {
-        grid-column: 1 / 3;
+        grid-column: 1 / 2;
     }
 
     .gp-list {
@@ -1327,6 +1379,15 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
+import { createDrawMusicPlayer } from "../drawMusic";
+import {
+    soundVolumes,
+    SOUND_VOLUME_FIELDS,
+    resetSoundVolumes,
+    soundVolumeScale,
+    REVEAL_BASE_VOLUME,
+    REVEAL_TONE_DURATION,
+} from "../audioSettings";
 import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
 import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
 
@@ -1399,6 +1460,22 @@ export default {
             return AC;
         };
 
+        // ===== Musik pengundian =====
+        // Loop drum roll berbasis AudioBuffer (mulus di level sample).
+        // Efek akhir (nada pendaratan + fanfare) tetap memakai Web Audio.
+        const drawMusicPlayer = createDrawMusicPlayer({
+            ensureContext: audioCtx,
+            isEnabled: () => soundOn.value,
+        });
+        const startDrawMusic = drawMusicPlayer.start;
+        const stopDrawMusic = drawMusicPlayer.stop;
+
+        // Slider volume musik langsung mengubah gain drum yang sedang main.
+        watch(
+            () => soundVolumes.music,
+            () => drawMusicPlayer.applyVolume(),
+        );
+
         // Nada pendek dengan peluruhan eksponensial.
         // `force` memainkan nada walau suara dimatikan (untuk tombol Test).
         const tone = (f, d, type, v, f2, force = false) => {
@@ -1421,9 +1498,29 @@ export default {
             }
         };
 
+        // Nada reveal per baris; volume mengikuti pengaturan "Nada Reveal".
+        const revealTone = (index = 0) => {
+            const scale = soundVolumeScale("reveal");
+            if (scale <= 0) return;
+
+            const rowIndex = Number(index);
+            const offset =
+                Number.isInteger(rowIndex) && rowIndex >= 0 ? rowIndex : 0;
+            tone(
+                520 + offset * 14,
+                REVEAL_TONE_DURATION,
+                "triangle",
+                REVEAL_BASE_VOLUME * scale,
+            );
+        };
+
         // Nada "terompet": dua sawtooth detune lewat lowpass yang menyapu
         // naik lalu turun, dengan getar (vibrato) tipis.
         const trp = (f, t, d, v) => {
+            // Volume fanfare mengikuti pengaturan "Fanfare Akhir".
+            const level = v * soundVolumeScale("fanfare");
+            if (level <= 0) return;
+
             const g = AC.createGain(),
                 lp = AC.createBiquadFilter(),
                 lfo = AC.createOscillator(),
@@ -1434,8 +1531,8 @@ export default {
             lp.frequency.linearRampToValueAtTime(f * 7, t + 0.07);
             lp.frequency.linearRampToValueAtTime(f * 4, t + d);
             g.gain.setValueAtTime(0.0001, t);
-            g.gain.linearRampToValueAtTime(v, t + 0.03);
-            g.gain.setValueAtTime(v, t + Math.max(0.04, d - 0.08));
+            g.gain.linearRampToValueAtTime(level, t + 0.03);
+            g.gain.setValueAtTime(level, t + Math.max(0.04, d - 0.08));
             g.gain.linearRampToValueAtTime(0.0001, t + d);
             lfo.frequency.value = 5.5;
             lg.gain.setValueAtTime(0, t);
@@ -1458,6 +1555,10 @@ export default {
 
         // Nada bel: gabungan parsial sine [1, 2.01, 2.76, 5.4].
         const bel = (f, t, d, v) => {
+            // Volume fanfare mengikuti pengaturan "Fanfare Akhir".
+            const level = (v || 0.06) * soundVolumeScale("fanfare");
+            if (level <= 0) return;
+
             [
                 [1, 1],
                 [2.01, 0.4],
@@ -1469,7 +1570,7 @@ export default {
                 o.type = "sine";
                 o.frequency.value = f * r;
                 g.gain.setValueAtTime(0.0001, t);
-                g.gain.linearRampToValueAtTime((v || 0.06) * a, t + 0.005);
+                g.gain.linearRampToValueAtTime(level * a, t + 0.005);
                 g.gain.exponentialRampToValueAtTime(0.0001, t + d / r ** 0.4);
                 o.connect(g);
                 g.connect(AC.destination);
@@ -1508,22 +1609,19 @@ export default {
             ].forEach(([f, s, v]) => bel(f, H + s, E - H - s, v));
         };
 
-        // Bunyi "tek-tek" selama reel berputar.
-        let tickTimer = null;
+        // Musik loop selama reel berputar (menggantikan bunyi tick).
+        let tickActive = false;
 
         const startTick = () => {
-            if (tickTimer) return;
-            // Tick pertama langsung dimainkan (bukan menunggu interval).
-            tone(900 + Math.random() * 500, 0.03, "triangle", 0.014);
-            tickTimer = setInterval(() => {
-                tone(900 + Math.random() * 500, 0.03, "triangle", 0.014);
-            }, 70);
+            if (tickActive) return;
+            tickActive = true;
+            startDrawMusic();
         };
 
         const stopTick = () => {
-            if (!tickTimer) return;
-            clearInterval(tickTimer);
-            tickTimer = null;
+            if (!tickActive) return;
+            tickActive = false;
+            stopDrawMusic();
         };
 
         // Confetti 2 detik dengan arah berbeda-beda (sama dengan halaman
@@ -1568,7 +1666,13 @@ export default {
         const toggleSound = () => {
             soundOn.value = !soundOn.value;
             localStorage.setItem("undianSound", soundOn.value ? "1" : "0");
-            if (soundOn.value) audioCtx();
+            if (soundOn.value) {
+                audioCtx();
+                // Bila pengundian sedang berjalan, lanjutkan drum roll.
+                if (drawing.value && !revealing.value) startDrawMusic();
+            } else {
+                stopDrawMusic();
+            }
         };
 
         // Buka kunci AudioContext sejak interaksi pertama di halaman:
@@ -1576,6 +1680,9 @@ export default {
         // Start diklik, beberapa bunyi awal bisa hilang.
         const unlockAudio = () => {
             audioCtx();
+            // Muat & decode musik sejak interaksi pertama agar Start
+            // langsung berbunyi tanpa menunggu unduhan file.
+            drawMusicPlayer.preload();
             window.removeEventListener("pointerdown", unlockAudio);
             window.removeEventListener("keydown", unlockAudio);
         };
@@ -1586,19 +1693,19 @@ export default {
         // fanfare kemenangan. Dimainkan walau suara sedang dimatikan.
         const testSound = () => {
             audioCtx();
+            const effectsScale = soundVolumeScale("effects");
             [0, 100, 200, 300].forEach((ms) =>
-                setTimeout(
-                    () =>
-                        tone(
-                            900 + Math.random() * 500,
-                            0.03,
-                            "triangle",
-                            0.02,
-                            null,
-                            true,
-                        ),
-                    ms,
-                ),
+                setTimeout(() => {
+                    if (effectsScale <= 0) return;
+                    tone(
+                        900 + Math.random() * 500,
+                        0.03,
+                        "triangle",
+                        0.02 * effectsScale,
+                        null,
+                        true,
+                    );
+                }, ms),
             );
             setTimeout(() => chime(true), 450);
         };
@@ -1609,9 +1716,8 @@ export default {
         const selectedPrizeIds = ref([]);
         const prizeOptions = ref([]);
 
-        // Data kecamatan aktif (id -> nama) untuk kolom Kecamatan.
-        const kecamatanNames = ref({});
-        const kecamatanList = ref([]);
+        // Daftar Samsat aktif untuk pengacakan kolom Lokasi Samsat.
+        const samsatList = ref([]);
 
         const extractGram = (name) => {
             const cleaned = String(name || "").replace(",", ".");
@@ -1657,6 +1763,18 @@ export default {
             return `${front.trimEnd()}***`;
         };
 
+        // Alamat tampilan: alamat tersensor + kelurahan + kecamatan.
+        const formatAlamat = (item) => {
+            const alamat = maskAlamat(item?.alamat);
+            const parts = [];
+
+            if (alamat && alamat !== "-") parts.push(alamat);
+            if (item?.kelurahan) parts.push(`Kel. ${item.kelurahan}`);
+            if (item?.kecamatan) parts.push(`Kec. ${item.kecamatan}`);
+
+            return parts.length ? parts.join(", ") : "-";
+        };
+
         // Baris "exp" plat nomor: masa berlaku STNK dalam format "MM · YY"
         // (contoh "08 · 27") mengikuti referensi grand-prize-1-halaman.
         // Nilai ini TIDAK diacak saat pengundian — tampil placeholder
@@ -1664,16 +1782,6 @@ export default {
         const formatExp = (value) => {
             const match = String(value ?? "").match(/(\d{4})-(\d{2})/);
             return match ? `${match[2]} · ${match[1].slice(2)}` : "";
-        };
-
-        // Nama kecamatan dari id_kecamatan pada data kendaraan.
-        const resolveKecamatan = (item) => {
-            const id = item?.id_kecamatan;
-            if (id !== null && id !== undefined && id !== "") {
-                const nama = kecamatanNames.value[String(id)];
-                return nama || item?.lokasi || String(id);
-            }
-            return item?.lokasi || "-";
         };
 
         const prizeCategories = computed(() => {
@@ -1774,7 +1882,8 @@ export default {
         );
 
         const backgroundStyle = computed(() => ({
-            backgroundImage: `url(${currentBgImage.value})`,
+            // Nama file default mengandung spasi, jadi URL wajib dikutip.
+            backgroundImage: `url("${currentBgImage.value}")`,
             backgroundSize: `${currentBgSize.value}%`,
         }));
 
@@ -2192,15 +2301,15 @@ export default {
                     if (row.revealed) return;
                     const stock = scrambleStock.value;
                     if (stock.length) {
-                        // Stok dari database: nama, alamat, kecamatan, dan
-                        // roda kendaraan nyata yang bukan pemenang.
+                        // Stok dari database: nama, alamat (beserta
+                        // kelurahan/kecamatan), lokasi Samsat, dan roda
+                        // kendaraan nyata yang bukan pemenang.
                         const src = stock[(Math.random() * stock.length) | 0];
                         row.dispNama = src.nama || randomName();
-                        row.dispAlamat =
-                            maskAlamat(src.alamat) || randomAlamat();
+                        row.dispAlamat = formatAlamat(src);
                         row.dispLokasi =
-                            resolveKecamatan(src) ||
-                            pick(kecamatanList.value) ||
+                            src.lokasi ||
+                            pick(samsatList.value) ||
                             randomName();
                         row.dispRoda = src.roda || pick(["2", "4"]);
                     } else {
@@ -2208,7 +2317,7 @@ export default {
                         row.dispNama = randomName();
                         row.dispAlamat = maskAlamat(randomAlamat());
                         row.dispLokasi =
-                            pick(kecamatanList.value) || randomName();
+                            pick(samsatList.value) || randomName();
                         row.dispRoda = pick(["2", "4"]);
                     }
                 });
@@ -2223,6 +2332,7 @@ export default {
 
         const resetDrawState = () => {
             clearShufflingTimeout();
+            stopTick();
             stopScramble();
             revealSession += 1;
             revealing.value = false;
@@ -2258,6 +2368,8 @@ export default {
                     dispRoda: "XXXXXXXX",
                     nama: "XXXXXXXX",
                     alamat: "XXXXXXXX",
+                    kelurahan: "",
+                    kecamatan: "",
                     roda: "XXXXXXXX",
                     lokasi: "XXXXXXXX",
                     prize: {
@@ -2448,8 +2560,10 @@ export default {
                     dispRoda: "XXXXXXXX",
                     nama: item.nama,
                     alamat: item.alamat,
+                    kelurahan: item.kelurahan || "",
+                    kecamatan: item.kecamatan || "",
                     roda: item.roda,
-                    lokasi: resolveKecamatan(item),
+                    lokasi: item.lokasi || item.lokasi_proses || "-",
                     prize: item.prize || { name: selectedPrizeLabel.value },
                 };
             });
@@ -2476,9 +2590,8 @@ export default {
 
                 if (session !== revealSession) return false;
                 undianList.value[i].revealed = true;
-
-                // Nada pendek bernada naik mengikuti urutan baris (referensi).
-                tone(520 + i * 14, 0.08, "triangle", 0.05);
+                // Nada reveal dibunyikan saat piringan baris mendarat
+                // (lihat onPlateLanded), sama seperti halaman per koordinator.
             }
 
             return session === revealSession;
@@ -2570,9 +2683,13 @@ export default {
                 if (!winnersReady.value) return;
 
                 // Benturan tombol stop + bunyi klik (persis referensi).
-                tone(140, 0.2, "sine", 0.14, 50);
-                tone(1700, 0.04, "square", 0.02);
-                stopTick();
+                // Drum roll dibiarkan berjalan selama reveal dan baru
+                // berhenti saat fanfare akhir mulai (lihat onPlateLanded).
+                const effectsScale = soundVolumeScale("effects");
+                if (effectsScale > 0) {
+                    tone(140, 0.2, "sine", 0.14 * effectsScale, 50);
+                    tone(1700, 0.04, "square", 0.02 * effectsScale);
+                }
 
                 // Tidak perlu parseWinner(): peta pemenang + hadiah sudah
                 // dipasang saat data siap. Baris terus teracak sampai
@@ -2602,8 +2719,12 @@ export default {
         // Dipanggil PlateReel tiap piringan selesai mendarat. Confetti &
         // chime hanya meledak setelah SEMUA piringan benar-benar berhenti
         // bergerak — bukan saat barisnya saja sudah ter-reveal.
-        const onPlateLanded = () => {
+        const onPlateLanded = (index = 0) => {
             if (!confettiPending) return;
+
+            // Nada reveal satu per satu seperti halaman per koordinator:
+            // pitch naik mengikuti urutan baris pemenang.
+            revealTone(index);
 
             plateLandedCount += 1;
             if (plateLandedCount >= undianList.value.length) {
@@ -2612,6 +2733,8 @@ export default {
                 // seluruh data terlihat statis sempurna sebelum confetti.
                 confettiTimers.push(
                     setTimeout(() => {
+                        // Hentikan drum roll tepat saat fanfare akhir mulai.
+                        stopTick();
                         fireConfetti();
                         chime();
                     }, 300),
@@ -2674,7 +2797,42 @@ export default {
             );
         };
 
+        // Tutup semua sidebar/panel yang sedang terbuka. Dipakai hotkey Esc
+        // agar operator bisa langsung kembali ke tampilan undian.
+        const closeOpenSidebars = () => {
+            let closed = false;
+
+            if (showDisplaySettings.value) {
+                showDisplaySettings.value = false;
+                closed = true;
+            }
+
+            const page = document.getElementById("page-container");
+            const sideOverlay = document.getElementById("side-overlay");
+            if (
+                page?.classList.contains("side-overlay-o") ||
+                sideOverlay?.classList.contains("side-overlay-o")
+            ) {
+                if (window.Codebase?.layout) {
+                    window.Codebase.layout("side_overlay_close");
+                }
+                // Fallback bila Codebase belum/tidak memuat API layout.
+                page?.classList.remove("side-overlay-o");
+                sideOverlay?.classList.remove("side-overlay-o");
+                closed = true;
+            }
+
+            return closed;
+        };
+
         const handleShortcut = (event) => {
+            // Esc selalu menutup sidebar yang terbuka, termasuk saat fokus
+            // sedang berada di input di dalam sidebar.
+            if (event.key === "Escape" || event.code === "Escape") {
+                if (closeOpenSidebars()) event.preventDefault();
+                return;
+            }
+
             if (event.ctrlKey || event.altKey || event.metaKey) return;
             if (isTypingTarget(event)) return;
 
@@ -2783,23 +2941,13 @@ export default {
             }
         };
 
-        // Muat daftar kecamatan aktif untuk kolom Kecamatan.
+        // Muat daftar Samsat aktif untuk pengacakan kolom Lokasi Samsat.
         const getWilayah = async () => {
             try {
                 const response = await axios.get("/api/get-data/wilayah");
-                const list = Array.isArray(response.data?.kecamatan)
-                    ? response.data.kecamatan
+                samsatList.value = Array.isArray(response.data?.samsat)
+                    ? response.data.samsat.filter(Boolean)
                     : [];
-                const map = {};
-                list.forEach((kec) => {
-                    if (kec?.id !== undefined && kec?.id !== null) {
-                        map[String(kec.id)] = kec.nama;
-                    }
-                });
-                kecamatanNames.value = map;
-                kecamatanList.value = list
-                    .map((kec) => kec.nama)
-                    .filter(Boolean);
 
                 // Kode plat daerah aktif untuk animasi pengundian.
                 const platKode = response.data?.plat_kode;
@@ -2916,6 +3064,7 @@ export default {
             drawButtonGap,
             resetDrawButtonGap,
             maskAlamat,
+            formatAlamat,
 
             disableTrigger,
             trigger,
@@ -2925,6 +3074,9 @@ export default {
             soundOn,
             toggleSound,
             testSound,
+            soundVolumes,
+            soundVolumeFields: SOUND_VOLUME_FIELDS,
+            resetSoundVolumes,
             tableAppearanceStyle,
             onPlateLanded,
             currentBgImage,

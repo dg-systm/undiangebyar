@@ -114,7 +114,7 @@ class ApiController extends Controller
     public function scrambleStock()
     {
         $query = Kendaraan::query()
-            ->select('id_kendaraan', 'nama', 'alamat', 'id_kecamatan', 'lokasi', 'roda')
+            ->select('id_kendaraan', 'nama', 'alamat', 'id_kecamatan', 'id_kelurahan', 'lokasi', 'roda')
             // Kendaraan yang sudah pernah menang tidak boleh ikut sampel.
             ->whereNotExists(function ($q) {
                 $q->select(DB::raw(1))

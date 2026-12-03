@@ -39,11 +39,11 @@ return [
             'name' => null,
         ],
         [
-            'label' => 'Kepala Dinas Sosial',
+            'label' => 'Kepala Dinsos Prov. Jateng',
             'name' => null,
         ],
         [
-            'label' => 'Kepolisian',
+            'label' => 'Wakapolsek Semarang Selatan',
             'name' => null,
         ],
     ],
