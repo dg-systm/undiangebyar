@@ -1029,9 +1029,13 @@
                                             <span
                                                 class="cnt"
                                                 :title="prizeTitle"
-                                                >{{ prizeTitle }}</span
+                                                >{{ prizeShortTitle }}</span
                                             >
                                         </h2>
+                                        <!-- Lembar putih ala referensi: menampung header
+                                             tabel dan baris pemenang agar teks tetap
+                                             terbaca di atas cover ungu card. -->
+                                        <div class="kec-sheet">
                                         <div class="th">
                                             <span>No</span>
                                             <span>Nopol</span>
@@ -1105,6 +1109,7 @@
                                                 </template>
                                             </li>
                                         </ol>
+                                        </div>
                                     </div>
                                 </article>
                             </div>
@@ -1242,19 +1247,41 @@
     --acc: #2563eb;
     /* Grid kolom tabel (No | Nopol | Nama) didefinisikan di sini supaya
        header .th (font 0.62em) dan baris li memakai ukuran kolom yang
-       SAMA PERSIS. Em di variabel ini dihitung dari font kartu — bukan
-       dari font tiap elemen — sehingga header selalu sejajar dengan isi
-       barisnya, termasuk saat ukuran font tabel diubah. */
-    --kec-cols: 1.6em 7.8em 1fr;
-    --kec-col-gap: 0.6em;
-    --kec-col-pad: 0.2em;
+       SAMA PERSIS. Lebar kolom DIHITUNG dari panjang --kec-card-fs
+       (font kartu), bukan memakai em — em pada grid-template-columns
+       selalu dihitung dari font elemen yang memakainya (.th font-nya
+       0.62em, li font penuh), sehingga header melenceng dari barisnya.
+       Angka di bawah adalah pengali terhadap font kartu. */
+    --tbl-c1: 1.6;
+    --tbl-c2: 7.8;
+    --tbl-gap: 0.6;
+    --tbl-pad: 0.2;
     position: relative;
     overflow: hidden;
-    background: linear-gradient(
-        180deg,
-        var(--kec-card-bg, #ffffff),
-        color-mix(in srgb, var(--kec-card-bg, #ffffff) 90%, #62758f)
-    );
+    /* Warna & pola background card mengikuti cover kartu pada file
+       referensi "Gebyar Hadiah Samsat 2026 - Periode II.html" (.cover +
+       .streaks + .sheen): gradient ungu-magenta dengan sorotan radial
+       pink/ungu, garis diagonal halus, dan kilau menyudut. */
+    background:
+        linear-gradient(
+            108deg,
+            transparent 38%,
+            rgba(255, 255, 255, 0.17) 47%,
+            transparent 57%
+        ),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.15), transparent 20%),
+        repeating-linear-gradient(
+            64deg,
+            transparent 0 17px,
+            rgba(255, 255, 255, 0.14) 17px 18px,
+            transparent 18px 39px,
+            rgba(255, 255, 255, 0.07) 39px 40px,
+            transparent 40px 61px,
+            rgba(255, 255, 255, 0.1) 61px 62px
+        ),
+        radial-gradient(120% 90% at 100% 100%, #ec2593 0%, transparent 62%),
+        radial-gradient(90% 80% at 0% 0%, #661a9e 0%, transparent 68%),
+        linear-gradient(145deg, #8a1b9d, #ae168f 55%, #d51c88);
     border: 1px solid
         color-mix(in srgb, var(--kec-border, #dde6f2) 85%, transparent);
     border-radius: 1.2em;
@@ -1274,15 +1301,11 @@
 }
 
 .kec-card.on {
-    border-color: color-mix(
-        in srgb,
-        var(--acc) 55%,
-        var(--kec-border, #dde6f2)
-    );
+    /* Garis biru (accent) di sekitar card dihilangkan: card aktif memakai
+       border dan bayangan yang sama dengan kondisi normal. */
     box-shadow:
         inset 0 1px 0 rgba(255, 255, 255, 0.65),
-        0 1.3em 2.4em -1.3em rgba(15, 40, 90, 0.22),
-        0 0 0 0.2em color-mix(in srgb, var(--acc) 18%, transparent);
+        0 1.3em 2.4em -1.3em rgba(15, 40, 90, 0.22);
 }
 
 /* Jarak tombol start dari kartu pengundian (margin-top diatur lewat
@@ -1315,45 +1338,62 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     line-height: 1.35;
-    color: var(--kec-title-color, var(--acc));
+    /* Lokasi Samsat ditampilkan putih di atas cover ungu card. */
+    color: #fff;
 }
 
 .cnt {
     flex: 0 0 auto;
-    /* Badge pill judul hadiah: border pil + nowrap seperti referensi. */
-    border: 1px solid var(--kec-border, #dde6f2);
-    border-radius: 99em;
-    padding: 0.2em 0.65em;
+    /* Badge hadiah tanpa frame: teks kuning cerah langsung di atas
+       cover, ukuran font disamakan dengan nama Samsat (mewarisi
+       ukuran .kec-head). */
     white-space: nowrap;
-    font-size: 0.72em;
-    font-weight: 600;
-    color: var(--kec-prize-color, #62758f);
+    font-size: inherit;
+    font-weight: 800;
+    color: #ffd60a;
+}
+
+/* Lembar putih di dalam card (meniru .sheet pada file referensi):
+   menampung header tabel dan baris pemenang. Warna mengikuti referensi
+   versi kedua: putih polos — header ungu dan zebra baris diatur di
+   .th / li. */
+.kec-sheet {
+    background: #fff;
+    border-radius: 0.55em;
+    padding: 0 0 0.25em;
+    overflow: hidden;
+    box-shadow:
+        0 0.25em 0.65em rgba(30, 0, 60, 0.35),
+        inset 0 0 0 1px rgba(111, 29, 158, 0.12);
 }
 
 /* Header tabel & baris pemenang memakai grid yang sama.
-   Lebar kolom & jarak diambil dari variabel .kec-card agar header
-   (font 0.62em) dan baris (font penuh) selalu sejajar. */
+   Lebar kolom, jarak, dan padding dihitung dari panjang font kartu
+   (--kec-card-fs) sehingga header (font 0.62em) dan baris (font
+   penuh) selalu sejajar, apa pun ukuran font tabelnya. */
 .kec-card .th,
 .kec-card li {
     display: grid;
-    grid-template-columns: var(--kec-cols);
+    grid-template-columns:
+        calc(var(--kec-card-fs, 1rem) * var(--tbl-c1))
+        calc(var(--kec-card-fs, 1rem) * var(--tbl-c2))
+        1fr;
     align-items: center;
-    gap: var(--kec-col-gap);
-    padding: 0 var(--kec-col-pad);
+    gap: calc(var(--kec-card-fs, 1rem) * var(--tbl-gap));
+    padding: 0 calc(var(--kec-card-fs, 1rem) * var(--tbl-pad));
 }
 
 .kec-card .th {
     font-size: 0.62em;
     font-weight: 700;
-    color: var(--kec-th-color, #62758f);
+    /* Warna header tabel mengikuti .hd pada file referensi versi kedua:
+       band ungu #a8559e dengan teks putih. */
+    color: #fff;
     text-transform: uppercase;
     letter-spacing: 0.14em;
     padding-top: 0.35em;
     padding-bottom: 0.5em;
-    background: color-mix(in srgb, var(--kec-th-bg, #eef2ff) 55%, transparent);
-    border-bottom: 1px solid
-        color-mix(in srgb, var(--kec-border, #dde6f2) 90%, transparent);
-    border-radius: 0.4em 0.4em 0 0;
+    background: #a8559e;
 }
 
 .kec-card .th span:nth-child(2) {
@@ -1369,16 +1409,18 @@
 .kec-card li {
     position: relative;
     height: 3.05em;
-    border-bottom: 1px solid
-        color-mix(in srgb, var(--kec-border, #dde6f2) 70%, transparent);
 }
 
-.kec-card li:last-child {
-    border-bottom: 0;
+/* Warna tabel mengikuti .row pada file referensi versi kedua: baris
+   ganjil diarsir tint #e9d6e9 di atas dasar putih, tanpa garis bawah
+   antar baris. */
+.kec-card li:nth-child(odd) {
+    background: #e9d6e9;
 }
 
 .n {
-    color: color-mix(in srgb, var(--kec-td-color, #1f2937) 55%, transparent);
+    /* Warna nomor urut mengikuti .no referensi versi kedua. */
+    color: #7a4a78;
     font-size: 0.8em;
     font-weight: 600;
     letter-spacing: 0.04em;
@@ -1409,7 +1451,7 @@
     -webkit-line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    color: var(--kec-td-color, #1f2937);
+    color: #2a1a2e;
 }
 
 /* Baris yang belum terisi: tampilkan bar abu (skeleton) */
@@ -2695,6 +2737,13 @@ export default {
             return descriptions.join(", ") || "-";
         });
 
+        // Versi singkat judul hadiah untuk badge card: buang prefix jenis
+        // tabungan ("Tab.") sehingga "Tab. BIMA Rp 2,5 jt" tampil sebagai
+        // "BIMA Rp 2,5 jt". Judul utuh tetap ada di tooltip (:title).
+        const prizeShortTitle = computed(() => {
+            return prizeTitle.value.replace(/^\s*tab\.?\s*/i, "");
+        });
+
         const requiredWinners = computed(() => {
             return (
                 selectedSamsats.value.length *
@@ -3625,6 +3674,7 @@ export default {
             undianList,
             rowsBySamsat,
             prizeTitle,
+            prizeShortTitle,
             kecColumns,
             gridSpinning,
             settleDelayFor,
