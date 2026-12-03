@@ -1729,15 +1729,15 @@ export default {
             return extractGram(b.name) - extractGram(a.name);
         };
 
-        // Aturan urut hadiah: "motor" dulu, lalu nilai terbesar
-        // (Tabungan 15 jt sebelum 10 jt, dst). Dipakai untuk urutan hadiah
+        // Aturan urut hadiah: nilai terbesar dulu (Tabungan 15 jt sebelum
+        // 10 jt, dst), "motor" paling bawah. Dipakai untuk urutan hadiah
         // setelah Simpan DAN pengurutan baris hasil undian agar konsisten.
         const prizeSortKey = (name) =>
             String(name || "")
                 .toLowerCase()
                 .includes("motor")
-                ? 0
-                : 1;
+                ? 1
+                : 0;
         const comparePrize = (a, b) => {
             const rankDiff = prizeSortKey(a) - prizeSortKey(b);
             if (rankDiff !== 0) return rankDiff;
@@ -2568,8 +2568,8 @@ export default {
                 };
             });
 
-            // Urutan baris: motor dulu, lalu tabungan/hadiah lain berdasarkan
-            // nilai terbesar — aturan yang sama dengan urutan hadiah yang
+            // Urutan baris: tabungan/hadiah lain berdasarkan nilai terbesar,
+            // motor paling bawah — aturan yang sama dengan urutan hadiah yang
             // tampil sejak Simpan (comparePrize).
             list.sort((a, b) => comparePrize(a.prize?.name, b.prize?.name));
 
@@ -2880,8 +2880,8 @@ export default {
             initUndianList();
 
             // Hadiah langsung tampil di tabel begitu Simpan: susun sesuai
-            // stok hadiah yang dipilih, urut motor dulu lalu tabungan/hadiah
-            // lain dari nilai terbesar (aturan yang sama dengan pengurutan
+            // stok hadiah yang dipilih, urut tabungan/hadiah lain dari nilai
+            // terbesar lalu motor paling bawah (aturan yang sama dengan pengurutan
             // hasil undian, sehingga urutan tidak berubah setelah undi).
             // Kartu Hadiah menampilkan deskripsi hadiah; urutan tetap
             // dihitung dari nama hadiah (comparePrize).
