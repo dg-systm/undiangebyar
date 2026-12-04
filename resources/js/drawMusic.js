@@ -13,6 +13,7 @@ import {
     MUSIC_TRACK_DEFAULT,
     MUSIC_TRACKS,
 } from "./audioSettings";
+import { blobCacheGet, blobCacheSet, blobCacheDelete } from "./blobCache";
 
 // URL file untuk key track: track bawaan boleh dioverride lewat
 // window.appConfig.drawMusicUrl (dari Blade), track lain memakai path
@@ -25,6 +26,57 @@ const trackUrl = (key) =>
 // Gain dasar saat slider volume musik 100%. Default slider 70%
 // menghasilkan 2.0 x 0.7 = 1.4, sama dengan volume drum sebelumnya.
 const MUSIC_BASE_GAIN = 2.0;
+
+// Cache musik lokal (IndexedDB via blobCache): MP3 hanya diunduh SEKALI.
+// Navigasi antar halaman selanjutnya membaca dari IndexedDB — tanpa request
+// jaringan — sehingga Start langsung berbunyi tanpa menunggu unduhan.
+const cacheKey = (key) => `music:${key}`;
+
+const fetchArrayBuffer = async (url) => {
+    const response = await fetch(url);
+    if (!response.ok) {
+        throw new Error(`HTTP ${response.status}`);
+    }
+    return response.arrayBuffer();
+};
+
+const loadArrayBuffer = async (key, url) => {
+    // 1) Coba cache lokal (IndexedDB).
+    const cached = await blobCacheGet(cacheKey(key));
+    if (cached instanceof ArrayBuffer && cached.byteLength > 0) {
+        return cached;
+    }
+
+    // 2) Belum ada cache: unduh dari server lalu simpan.
+    const data = await fetchArrayBuffer(url);
+    await blobCacheSet(cacheKey(key), data.slice(0));
+    return data;
+};
+
+const decodeBuffer = (ctx, data) =>
+    new Promise((resolve, reject) => {
+        const decoded = ctx.decodeAudioData(data, resolve, reject);
+        // Safari lama mengembalikan Promise; callback di atas
+        // tetap aman bila keduanya terpanggil.
+        if (decoded && typeof decoded.then === "function") {
+            decoded.then(resolve, reject);
+        }
+    });
+
+// Decode + trim. Bila buffer cache korup (decode gagal), cache dibuang dan
+// diunduh ulang dari server sekali.
+const decodeCached = async (ctx, key, url, data) => {
+    try {
+        const decoded = await decodeBuffer(ctx, data);
+        return decoded;
+    } catch (error) {
+        console.warn(`Buffer musik tercache korup, unduh ulang (${url}).`);
+        await blobCacheDelete(cacheKey(key));
+        const fresh = await fetchArrayBuffer(url);
+        await blobCacheSet(cacheKey(key), fresh.slice(0));
+        return decodeBuffer(ctx, fresh);
+    }
+};
 
 const musicGain = () => {
     const volume = Number(soundVolumes.music);
@@ -160,28 +212,8 @@ export const createDrawMusicPlayer = ({ ensureContext, isEnabled }) => {
         }
 
         const url = trackUrl(key);
-        const promise = fetch(url)
-            .then((response) => {
-                if (!response.ok) {
-                    throw new Error(`HTTP ${response.status}`);
-                }
-                return response.arrayBuffer();
-            })
-            .then(
-                (data) =>
-                    new Promise((resolve, reject) => {
-                        const decoded = ctx.decodeAudioData(
-                            data,
-                            resolve,
-                            reject,
-                        );
-                        // Safari lama mengembalikan Promise; callback di atas
-                        // tetap aman bila keduanya terpanggil.
-                        if (decoded && typeof decoded.then === "function") {
-                            decoded.then(resolve, reject);
-                        }
-                    }),
-            )
+        const promise = loadArrayBuffer(key, url)
+            .then((data) => decodeCached(ctx, key, url, data))
             .then((decodedBuffer) => {
                 const buffer = trimSilence(decodedBuffer, ctx);
                 bufferCache.set(key, buffer);

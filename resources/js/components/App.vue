@@ -1913,8 +1913,13 @@ import {
     MUSIC_TRACKS,
     selectedMusicTrack,
 } from "../audioSettings";
-import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
-import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
+// WebP bawaan (sudah tersedia di repo & 5-15x lebih kecil dari PNG lama):
+// - Poster awal  : "bg poster.webp" (2048x1536, 710 KB)
+// - Halaman undi : "bg undian.webp" (2048x1536, 237 KB)
+// Gambar juga di-cache ke IndexedDB (blobCache) agar navigasi antar halaman
+// tidak mengunduh ulang dari server.
+import bgImage from "@/../images/bg undian.webp";
+import bgImageInitial from "@/../images/bg poster.webp";
 
 export default {
     components: {
@@ -3879,6 +3884,10 @@ export default {
             syncWindowFocus();
 
             window.addEventListener("load", markPageAssetsLoaded);
+            // Musik pengundian langsung dipra-muat dari cache lokal saat
+            // halaman terpasang — bukan menunggu interaksi pertama — agar
+            // tombol Start berbunyi seketika.
+            drawMusicPlayer.preload();
             // Bila window load sudah terlewat saat komponen terpasang.
             if (document.readyState === "complete") {
                 markPageAssetsLoaded();

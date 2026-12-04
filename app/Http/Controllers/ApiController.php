@@ -6,13 +6,47 @@ use App\Models\Kendaraan;
 use App\Models\Prize;
 use App\Support\Wilayah;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ApiController extends Controller
 {
+    /**
+     * Kunci cache daftar hadiah. Di-flush setiap ada undian baru
+     * (stok berubah) lewat ApiController::flushDrawSensitiveCache().
+     */
+    public const CACHE_PRIZE_KEY = 'api:prize-all';
+
+    /**
+     * Kunci cache sampel kendaraan (Grand Prize). Juga berubah tiap undian.
+     */
+    public const CACHE_SCRAMBLE_KEY = 'api:scramble-stock';
+
+    /**
+     * Hapus cache data yang bergantung pada hasil undian (stok hadiah,
+     * sampel kendaraan yang belum menang). Dipanggil DrawController
+     * setiap kali pemenang baru tersimpan.
+     */
+    public static function flushDrawSensitiveCache(): void
+    {
+        Cache::forget(self::CACHE_PRIZE_KEY);
+        Cache::forget(self::CACHE_SCRAMBLE_KEY);
+    }
+
     public function prizeAll()
     {
-        return response()->json(Prize::with('prize_category')->withCount('winners')->get(), 200);
+        // Daftar hadiah + stok dimuat di setiap kali halaman dibuka (dan
+        // ping keep-alive tiap 5 menit). Tanpa cache, tiap request menjalankan
+        // query join + count ke SQL Server dan memperlambat pembukaan halaman.
+        // Data hanya berubah saat ada undian/admin mengubah hadiah, jadi
+        // cukup disegarkan setelah undian atau setelah 2 menit.
+        $data = Cache::remember(
+            self::CACHE_PRIZE_KEY,
+            now()->addMinutes(2),
+            fn () => Prize::with('prize_category')->withCount('winners')->get()
+        );
+
+        return response()->json($data, 200);
     }
 
     public function locationsAll()
