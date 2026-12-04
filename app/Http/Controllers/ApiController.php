@@ -35,18 +35,63 @@ class ApiController extends Controller
 
     public function prizeAll()
     {
+        return response()->json($this->prizeData(), 200);
+    }
+
+    /**
+     * Daftar hadiah + stok (memakai cache 2 menit, di-flush tiap undian).
+     */
+    protected function prizeData()
+    {
         // Daftar hadiah + stok dimuat di setiap kali halaman dibuka (dan
         // ping keep-alive tiap 5 menit). Tanpa cache, tiap request menjalankan
         // query join + count ke SQL Server dan memperlambat pembukaan halaman.
         // Data hanya berubah saat ada undian/admin mengubah hadiah, jadi
         // cukup disegarkan setelah undian atau setelah 2 menit.
-        $data = Cache::remember(
+        return Cache::remember(
             self::CACHE_PRIZE_KEY,
             now()->addMinutes(2),
             fn () => Prize::with('prize_category')->withCount('winners')->get()
         );
+    }
 
-        return response()->json($data, 200);
+    /**
+     * Pemanasan koneksi & rencana query sebelum undian pertama.
+     *
+     * `php artisan serve` menjalankan PHP per-request: setiap request membuka
+     * koneksi SQL Server baru, dan eksekusi pertama SP getWinner pada sebuah
+     * koneksi membawa biaya compile plan (terasa sebagai delay saat tombol
+     * Start pertama kali ditekan). Endpoint ini membuka koneksi dan memanggil
+     * SP getWinner sekali (read-only, 1 kandidat) agar biaya itu dibayar saat
+     * halaman dibuka, bukan saat operator menekan Start.
+     *
+     * Tidak pernah gagal: bila database belum siap, hasilnya hanya status.
+     */
+    public function warmup()
+    {
+        $info = [
+            'db'    => false,
+            'sp'    => false,
+            'ms'    => 0,
+            'error' => '',
+        ];
+
+        $start = microtime(true);
+
+        try {
+            DB::select('SELECT 1');
+            $info['db'] = true;
+
+            // Pre-compile rencana eksekusi SP getWinner (hanya SELECT).
+            app(\App\Services\DrawingService::class)->getWinner(999, '', 1);
+            $info['sp'] = true;
+        } catch (\Throwable $e) {
+            $info['error'] = $e->getMessage();
+        }
+
+        $info['ms'] = (int) round((microtime(true) - $start) * 1000);
+
+        return response()->json($info, 200);
     }
 
     public function locationsAll()
@@ -86,6 +131,40 @@ class ApiController extends Controller
      */
     public function wilayah()
     {
+        return response()->json($this->wilayahData(), 200);
+    }
+
+    /**
+     * Muat SEMUA data awal halaman dalam SATU request.
+     *
+     * `php artisan serve` boot framework untuk setiap request (~600 ms di
+     * server dev). Halaman memanggil 3-4 API sekaligus; karena server dev
+     * Windows hanya melayani 1 request pada satu waktu, request itu
+     * mengantre dan total waktu muat data jadi ~2-3 detik. Dengan endpoint
+     * gabungan ini cukup 1 request (+1 boot) untuk seluruh data awal.
+     *
+     * ?grand=1 menambahkan sampel kendaraan (dipakai halaman Grand Prize).
+     */
+    public function bootstrap(Request $request)
+    {
+        $payload = [
+            'prize'       => $this->prizeData(),
+            'wilayah'     => $this->wilayahData(),
+            'coordinator' => Wilayah::coordinatorOptions(),
+        ];
+
+        if ($request->boolean('grand')) {
+            $payload['scramble'] = collect($this->scrambleData());
+        }
+
+        return response()->json($payload, 200);
+    }
+
+    /**
+     * Data wilayah aktif untuk halaman undian (tanpa bungkus response).
+     */
+    protected function wilayahData()
+    {
         $active = trim((string) config('wilayah.active', ''));
         $isProvince = $active === '';
         $winnersPerPage = (int) config('wilayah.winners_per_page', 5);
@@ -115,7 +194,7 @@ class ApiController extends Controller
             $idLokasiTidakTerpakai = array_values(array_diff($idLokasi, $info['samsat_ids']));
         }
 
-        return response()->json([
+        return [
             'scope'            => $isProvince ? 'province' : 'kabkota',
             'kabkota'          => $info['name'],
             'label'            => $isProvince ? config('wilayah.province_name', 'Provinsi Jawa Tengah') : $info['label'],
@@ -134,7 +213,7 @@ class ApiController extends Controller
             'plat_kode'        => $isProvince
                 ? ($info['plats'] ?? [])
                 : self::extractPlateCode($info['plat']),
-        ], 200);
+        ];
     }
 
     /**
@@ -147,34 +226,50 @@ class ApiController extends Controller
      */
     public function scrambleStock()
     {
-        $query = Kendaraan::query()
-            ->select('id_kendaraan', 'nama', 'alamat', 'id_kecamatan', 'id_kelurahan', 'lokasi', 'roda')
-            // Kendaraan yang sudah pernah menang tidak boleh ikut sampel.
-            ->whereNotExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('winners as w')
-                    ->whereColumn('w.id_kendaraan', 'kendaraans.id_kendaraan');
-            });
+        return response()->json(collect($this->scrambleData()), 200);
+    }
 
-        // Kendaraan yang masuk daftar grand prize juga dikeluarkan.
-        // Perbandingan mengikuti SP getWinner: id_kendaraan dicast ke angka.
-        if (DB::connection()->getDriverName() === 'sqlsrv') {
-            $query->whereNotExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('grand_prizes as g')
-                    ->whereColumn('g.id', DB::raw('TRY_CAST(kendaraans.id_kendaraan AS BIGINT)'));
-            });
-        } else {
-            $query->whereNotExists(function ($q) {
-                $q->select(DB::raw(1))
-                    ->from('grand_prizes as g')
-                    ->whereColumn('g.id', DB::raw('CAST(kendaraans.id_kendaraan AS SIGNED)'));
-            });
-        }
+    /**
+     * Sampel kendaraan untuk animasi Grand Prize (cache 1 menit, di-flush
+     * setiap undian lewat flushDrawSensitiveCache).
+     */
+    protected function scrambleData()
+    {
+        // Sampel dimuat tiap halaman Grand Prize dibuka. Query memakai dua
+        // anti-join + inRandomOrder, cukup berat di SQL Server, padahal hasil
+        //nya hanya berubah setelah ada undian baru. Disimpan di cache 1 menit
+        // dan di-flush setiap undian (flushDrawSensitiveCache).
+        return Cache::remember(
+            self::CACHE_SCRAMBLE_KEY,
+            now()->addMinutes(1),
+            function () {
+                $query = Kendaraan::query()
+                    ->select('id_kendaraan', 'nama', 'alamat', 'id_kecamatan', 'id_kelurahan', 'lokasi', 'roda')
+                    // Kendaraan yang sudah pernah menang tidak boleh ikut sampel.
+                    ->whereNotExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('winners as w')
+                            ->whereColumn('w.id_kendaraan', 'kendaraans.id_kendaraan');
+                    });
 
-        return response()->json(
-            $query->inRandomOrder()->limit(60)->get(),
-            200,
+                // Kendaraan yang masuk daftar grand prize juga dikeluarkan.
+                // Perbandingan mengikuti SP getWinner: id_kendaraan dicast ke angka.
+                if (DB::connection()->getDriverName() === 'sqlsrv') {
+                    $query->whereNotExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('grand_prizes as g')
+                            ->whereColumn('g.id', DB::raw('TRY_CAST(kendaraans.id_kendaraan AS BIGINT)'));
+                    });
+                } else {
+                    $query->whereNotExists(function ($q) {
+                        $q->select(DB::raw(1))
+                            ->from('grand_prizes as g')
+                            ->whereColumn('g.id', DB::raw('CAST(kendaraans.id_kendaraan AS SIGNED)'));
+                    });
+                }
+
+                return $query->inRandomOrder()->limit(60)->get()->all();
+            }
         );
     }
 

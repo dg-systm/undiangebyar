@@ -26,6 +26,11 @@ Route::group(['prefix' => 'get-data'], function () {
     Route::get('coordinator', [ApiController::class, 'coordinatorMapping']);
     Route::get('wilayah', [ApiController::class, 'wilayah']);
     Route::get('scramble', [ApiController::class, 'scrambleStock']);
+    // Pemanasan koneksi DB + plan SP getWinner sebelum undian pertama.
+    Route::get('warmup', [ApiController::class, 'warmup']);
+    // Gabungan prize + wilayah + coordinator (+?grand=1 => scramble):
+    // 1 request untuk seluruh data awal halaman (hemat boot per-request).
+    Route::get('bootstrap', [ApiController::class, 'bootstrap']);
 });
 
 Route::group(['prefix' => 'draw'], function () {

@@ -2465,11 +2465,14 @@ export default {
 
         // Muat stok data acakan dari database: sampel kendaraan yang belum
         // pernah menang, jadi terasa nyata tanpa membocorkan pemenang.
-        const getScrambleStock = async () => {
+        const getScrambleStock = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/scramble", {
-                    timeout: 15000,
-                });
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/scramble", {
+                              timeout: 15000,
+                          });
                 if (Array.isArray(response.data)) {
                     scrambleStock.value = response.data.filter(
                         (item) => item && item.nama,
@@ -3121,9 +3124,12 @@ export default {
             window.location.href = path;
         };
 
-        const getOptionsPrize = async () => {
+        const getOptionsPrize = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/prize");
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/prize");
                 prizeOptions.value = response.data;
             } catch (error) {
                 console.error("Gagal memuat data hadiah:", error);
@@ -3131,9 +3137,12 @@ export default {
         };
 
         // Muat daftar Samsat aktif untuk pengacakan kolom Lokasi Samsat.
-        const getWilayah = async () => {
+        const getWilayah = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/wilayah");
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/wilayah");
                 samsatList.value = Array.isArray(response.data?.samsat)
                     ? response.data.samsat.filter(Boolean)
                     : [];
@@ -3150,7 +3159,8 @@ export default {
 
         // Keep-alive: ping ringan tiap 5 menit agar koneksi ke server tetap
         // hidup selama perangkat dibiarkan standby, sehingga pengundian
-        // pertama setelah standby tidak lambat/terputus.
+        // pertama setelah standby tidak lambat/terputus. Warmup sekalian
+        // mengecek koneksi DB + plan SP getWinner (bukan hanya session).
         let keepAliveTimer = null;
 
         const startKeepAlive = () => {
@@ -3158,7 +3168,7 @@ export default {
             keepAliveTimer = setInterval(
                 () => {
                     axios
-                        .get("/api/get-data/prize", { timeout: 15000 })
+                        .get("/api/get-data/warmup", { timeout: 15000 })
                         .catch(() => {});
                 },
                 5 * 60 * 1000,
@@ -3190,16 +3200,40 @@ export default {
                 pageStepsDone.value = PAGE_STEPS_TOTAL;
             }, PAGE_READY_FALLBACK_MS);
 
-            // Data awal diambil dulu: setiap data yang selesai menaikkan
-            // persentase progress bar; 100% berarti halaman siap digunakan.
+            // Data awal dimuat lewat SATU endpoint gabungan (bootstrap?grand=1):
+            // server dev PHP hanya melayani 1 request sekaligus, jadi 3 request
+            // paralel mengantre (total ~2-3 detik). Satu request gabungan
+            // memotongnya menjadi ~1 boot framework saja. Bila gagal, jatuh
+            // ke per-endpoint seperti semula.
             const trackStep = (promise) =>
                 Promise.resolve(promise).finally(completePageStep);
-            await Promise.allSettled([
-                trackStep(getOptionsPrize()),
-                trackStep(getWilayah()),
-                trackStep(getScrambleStock()),
-            ]);
+            try {
+                const response = await axios.get(
+                    "/api/get-data/bootstrap?grand=1",
+                );
+                const data = response.data || {};
+                await Promise.allSettled([
+                    trackStep(getOptionsPrize(data.prize ?? null)),
+                    trackStep(getWilayah(data.wilayah ?? null)),
+                    trackStep(getScrambleStock(data.scramble ?? null)),
+                ]);
+            } catch (error) {
+                await Promise.allSettled([
+                    trackStep(getOptionsPrize()),
+                    trackStep(getWilayah()),
+                    trackStep(getScrambleStock()),
+                ]);
+            }
             pageStepsDone.value = PAGE_STEPS_TOTAL;
+
+            // Pemanasan koneksi DB + plan SP getWinner di belakang layar.
+            // Tanpa ini, biaya koneksi/compile SP dibayar operator saat tombol
+            // Start pertama ditekan (terasa sebagai delay). Bila gagal, tetap
+            // aman: Start berikutnya akan tetap memproses normal.
+            axios
+                .get("/api/get-data/warmup", { timeout: 20000 })
+                .catch(() => {});
+
             startKeepAlive();
             window.addEventListener("keydown", spaceKeyHandler);
         });

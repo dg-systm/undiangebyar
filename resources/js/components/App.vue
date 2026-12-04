@@ -3768,9 +3768,12 @@ export default {
 
         const spaceReady = computed(() => windowFocused.value);
 
-        const getOptionsPrize = async () => {
+        const getOptionsPrize = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/prize");
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/prize");
                 prizeOptions.value = response.data;
 
                 // Kategori default: "Hadiah Lainnya" bila tersedia, dipilih
@@ -3789,9 +3792,12 @@ export default {
             }
         };
 
-        const getWilayah = async () => {
+        const getWilayah = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/wilayah");
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/wilayah");
                 wilayah.kabkota = response.data.kabkota || wilayah.kabkota;
                 wilayah.plat = response.data.plat || "";
                 wilayah.label = response.data.label || "";
@@ -3831,9 +3837,12 @@ export default {
          * Mapping koordinator (Plat) -> daftar Samsat untuk halaman undian
          * biasa, mengikuti alur undianbapenda.
          */
-        const getCoordinatorMap = async () => {
+        const getCoordinatorMap = async (preloaded = null) => {
             try {
-                const response = await axios.get("/api/get-data/coordinator");
+                const response =
+                    preloaded !== null
+                        ? { data: preloaded }
+                        : await axios.get("/api/get-data/coordinator");
                 coordinatorMap.value = response.data || {};
 
                 // Bila wilayah hanya punya satu koordinator, langsung pilih
@@ -3850,7 +3859,8 @@ export default {
 
         // Keep-alive: ping ringan tiap 5 menit agar koneksi ke server tetap
         // hidup selama perangkat dibiarkan standby, sehingga pengundian
-        // pertama setelah standby tidak lambat/terputus.
+        // pertama setelah standby tidak lambat/terputus. Warmup sekalian
+        // mengecek koneksi DB + plan SP getWinner (bukan hanya session).
         let keepAliveTimer = null;
 
         const startKeepAlive = () => {
@@ -3858,7 +3868,7 @@ export default {
             keepAliveTimer = setInterval(
                 () => {
                     axios
-                        .get("/api/get-data/prize", { timeout: 15000 })
+                        .get("/api/get-data/warmup", { timeout: 15000 })
                         .catch(() => {});
                 },
                 5 * 60 * 1000,
@@ -3896,16 +3906,38 @@ export default {
                 pageStepsDone.value = PAGE_STEPS_TOTAL;
             }, PAGE_READY_FALLBACK_MS);
 
-            // Data awal diambil dulu: setiap data yang selesai menaikkan
-            // persentase progress bar; 100% berarti halaman siap digunakan.
+            // Data awal dimuat lewat SATU endpoint gabungan (bootstrap):
+            // server dev PHP hanya melayani 1 request sekaligus, jadi 3-4
+            // request paralel mengantre (total ~2-3 detik). Satu request
+            // gabungan memotongnya menjadi ~1 boot framework saja. Bila
+            // endpoint gabungan gagal, jatuh ke per-endpoint seperti semula.
             const trackStep = (promise) =>
                 Promise.resolve(promise).finally(completePageStep);
-            await Promise.allSettled([
-                trackStep(getOptionsPrize()),
-                trackStep(getWilayah()),
-                trackStep(getCoordinatorMap()),
-            ]);
+            try {
+                const response = await axios.get("/api/get-data/bootstrap");
+                const data = response.data || {};
+                await Promise.allSettled([
+                    trackStep(getOptionsPrize(data.prize ?? null)),
+                    trackStep(getWilayah(data.wilayah ?? null)),
+                    trackStep(getCoordinatorMap(data.coordinator ?? null)),
+                ]);
+            } catch (error) {
+                await Promise.allSettled([
+                    trackStep(getOptionsPrize()),
+                    trackStep(getWilayah()),
+                    trackStep(getCoordinatorMap()),
+                ]);
+            }
             pageStepsDone.value = PAGE_STEPS_TOTAL;
+
+            // Pemanasan koneksi DB + plan SP getWinner di belakang layar.
+            // Tanpa ini, biaya koneksi/compile SP dibayar operator saat tombol
+            // Start pertama ditekan (terasa sebagai delay). Bila gagal, tetap
+            // aman: Start berikutnya akan tetap memproses normal.
+            axios
+                .get("/api/get-data/warmup", { timeout: 20000 })
+                .catch(() => {});
+
             startKeepAlive();
         });
 

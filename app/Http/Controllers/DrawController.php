@@ -88,7 +88,20 @@ class DrawController extends Controller
                 $isBbnkb
             );
 
-        return $this->withDrawLock($isDemo, $runPick);
+        $response = $this->withDrawLock($isDemo, $runPick);
+
+        // Undian berhasil tersimpan -> stok hadiah & sampel kendaraan berubah.
+        // Buang cache agar halaman yang membuka /api/get-data/prize|scramble
+        // langsung mendapat data terbaru (bukan data lama hingga TTL habis).
+        if (
+            !$isDemo &&
+            $response instanceof \Illuminate\Http\JsonResponse &&
+            $response->status() === 200
+        ) {
+            ApiController::flushDrawSensitiveCache();
+        }
+
+        return $response;
     }
 
     /**
