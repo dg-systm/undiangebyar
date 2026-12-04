@@ -636,10 +636,45 @@
                                                 {{ field.label }}
                                             </label>
                                             <span
-                                                class="text-muted"
-                                                style="font-size: 0.72rem"
+                                                class="d-flex align-items-center gap-1"
                                             >
-                                                {{ soundVolumes[field.key] }}%
+                                                <span
+                                                    class="text-muted"
+                                                    style="font-size: 0.72rem"
+                                                >
+                                                    {{
+                                                        soundVolumes[
+                                                            field.key
+                                                        ]
+                                                    }}%
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    class="btn btn-xs btn-alt-secondary"
+                                                    :title="
+                                                        isPreviewing(
+                                                            field.key,
+                                                        )
+                                                            ? 'Hentikan suara'
+                                                            : 'Coba suara ini'
+                                                    "
+                                                    @click="
+                                                        previewSound(
+                                                            field.key,
+                                                        )
+                                                    "
+                                                >
+                                                    <i
+                                                        class="fa"
+                                                        :class="
+                                                            isPreviewing(
+                                                                field.key,
+                                                            )
+                                                                ? 'fa-stop'
+                                                                : 'fa-play'
+                                                        "
+                                                    ></i>
+                                                </button>
                                             </span>
                                         </div>
                                         <input
@@ -658,7 +693,9 @@
                                         style="font-size: 0.7rem"
                                     >
                                         Atur keseimbangan musik, nada reveal,
-                                        fanfare, dan efek tombol.
+                                        fanfare, dan efek tombol; tombol play
+                                        di samping persentase untuk mencoba
+                                        suara masing-masing.
                                     </div>
                                 </div>
                             </div>
@@ -1543,6 +1580,81 @@ export default {
             () => soundVolumes.music,
             () => drawMusicPlayer.applyVolume(),
         );
+
+        // Tombol play per baris "Volume Tiap Suara": memainkan contoh
+        // suara memakai nilai slider saat ini, tanpa harus memulai
+        // pengundian. Musik memakai pratinjau drum yang sama dengan
+        // tombol play di baris pilihan musik (bisa dihentikan).
+        // Suara lain memainkan contoh singkat dengan `force` sehingga
+        // tetap terdengar walau saklar suara dimatikan (seperti tombol
+        // Test Suara). Tekan tombol lagi untuk menghentikan contoh.
+        const previewKey = ref(null);
+        let previewTimers = [];
+        const stopSoundPreview = () => {
+            previewTimers.forEach(clearTimeout);
+            previewTimers = [];
+            previewKey.value = null;
+        };
+        const isPreviewing = (key) =>
+            key === "music" ? previewingMusic.value : previewKey.value === key;
+        const previewSound = (key) => {
+            if (drawing.value) return;
+            // Musik: toggle pratinjau drum yang sudah ada.
+            if (key === "music") {
+                toggleMusicPreview();
+                return;
+            }
+            if (previewKey.value === key) {
+                stopSoundPreview();
+                return;
+            }
+            stopSoundPreview();
+            audioCtx();
+            previewKey.value = key;
+            if (key === "reveal") {
+                // Tiga nada naik, persis pola reveal baris 1-3.
+                [0, 1, 2].forEach((i) =>
+                    previewTimers.push(
+                        setTimeout(
+                            () =>
+                                tone(
+                                    520 + i * 14,
+                                    REVEAL_TONE_DURATION,
+                                    "triangle",
+                                    REVEAL_BASE_VOLUME *
+                                        soundVolumeScale("reveal"),
+                                    null,
+                                    true,
+                                ),
+                            i * 180,
+                        ),
+                    ),
+                );
+                previewTimers.push(setTimeout(stopSoundPreview, 750));
+            } else if (key === "fanfare") {
+                chime(true);
+                previewTimers.push(setTimeout(stopSoundPreview, 1900));
+            } else {
+                // Efek tombol: deretan "tek-tek" seperti tombol Test.
+                [0, 100, 200, 300].forEach((ms) =>
+                    previewTimers.push(
+                        setTimeout(() => {
+                            const s = soundVolumeScale("effects");
+                            if (s > 0)
+                                tone(
+                                    900 + Math.random() * 500,
+                                    0.03,
+                                    "triangle",
+                                    0.02 * s,
+                                    null,
+                                    true,
+                                );
+                        }, ms),
+                    ),
+                );
+                previewTimers.push(setTimeout(stopSoundPreview, 700));
+            }
+        };
 
         // Nada pendek dengan peluruhan eksponensial.
         // `force` memainkan nada walau suara dimatikan (untuk tombol Test).
@@ -3153,6 +3265,9 @@ export default {
             selectedMusicTrack,
             previewingMusic,
             toggleMusicPreview,
+            previewKey,
+            previewSound,
+            isPreviewing,
             tableAppearanceStyle,
             onPlateLanded,
             currentBgImage,
