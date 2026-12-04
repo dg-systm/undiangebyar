@@ -5,9 +5,22 @@
 // AudioBufferSourceNode.loop = true. Loop dilakukan di level sample,
 // sehingga tidak ada jeda/reinit decoder seperti pada elemen <audio>.
 
-import { soundVolumes } from "./audioSettings";
+import { watch } from "vue";
+import {
+    soundVolumes,
+    selectedMusicTrack,
+    musicTrackSrc,
+    MUSIC_TRACK_DEFAULT,
+    MUSIC_TRACKS,
+} from "./audioSettings";
 
-const DEFAULT_MUSIC_URL = "/audio/drum-roll-loop-undian.mp3";
+// URL file untuk key track: track bawaan boleh dioverride lewat
+// window.appConfig.drawMusicUrl (dari Blade), track lain memakai path
+// yang terdaftar di audioSettings.js.
+const trackUrl = (key) =>
+    key === MUSIC_TRACK_DEFAULT && window.appConfig?.drawMusicUrl
+        ? window.appConfig.drawMusicUrl
+        : musicTrackSrc(key);
 
 // Gain dasar saat slider volume musik 100%. Default slider 70%
 // menghasilkan 2.0 x 0.7 = 1.4, sama dengan volume drum sebelumnya.
@@ -62,32 +75,92 @@ const trimSilence = (buffer, ctx) => {
 };
 
 /**
+ * Sintesis buffer tick roll yang MENIRU bunyi "tek-tek" slot milik
+ * halaman undian ini (testSound): gelombang triangle 900-1400 Hz dengan
+ * decay eksponensial 30ms persis seperti fungsi tone() halaman.
+ * Jarak antar tick 70ms = interval ticker nama (spinTick) di halaman,
+ * sehingga iramanya sama dengan deretan nama yang berganti-ganti.
+ * Loop dibuat kelipatan jarak antar tick sehingga loop level sample mulus.
+ */
+const synthTickBuffer = (ctx) => {
+    const sampleRate = ctx.sampleRate;
+    // Jarak antar tick: 70ms, sama dengan interval spinTick di halaman.
+    const tickInterval = Math.round(sampleRate * 0.07);
+    // Loop 20 tick (1.4s): kelipatan interval, tidak ada tick terpotong.
+    const length = tickInterval * 20;
+    // Durasi tick 30ms, sama dengan durasi tone() "tek-tek" di halaman.
+    const tickLength = Math.round(sampleRate * 0.03);
+
+    const buffer = ctx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+
+    // Gelombang triangle ala oscillator "triangle" Web Audio.
+    const triangle = (phase) => (2 / Math.PI) * Math.asin(Math.sin(phase));
+
+    for (
+        let start = 0;
+        start + tickLength <= length;
+        start += tickInterval
+    ) {
+        // Frekuensi acak 900-1400 Hz per tick, persis testSound halaman.
+        const freq = 900 + Math.random() * 500;
+        for (let i = 0; i < tickLength; i++) {
+            const t = i / sampleRate;
+            // Decay eksponensial dari puncak ke 0.0001 dalam 30ms,
+            // sama dengan exponentialRampToValueAtTime di tone().
+            const env = Math.exp((Math.log(0.0001) * t) / 0.03);
+            data[start + i] += 0.25 * env * triangle(2 * Math.PI * freq * t);
+        }
+    }
+
+    return buffer;
+};
+
+/**
  * @param {Object} options
  * @param {() => AudioContext|null} options.ensureContext
  * @param {() => boolean} options.isEnabled
- * @param {string} [options.src]
  */
-export const createDrawMusicPlayer = ({ ensureContext, isEnabled, src }) => {
-    const musicUrl =
-        src || window.appConfig?.drawMusicUrl || DEFAULT_MUSIC_URL;
-
-    let buffer = null;
-    let loadPromise = null;
+export const createDrawMusicPlayer = ({ ensureContext, isEnabled }) => {
+    let trackKey = selectedMusicTrack.value;
+    // Buffer didekode per track: dipakai ulang agar ganti track langsung
+    // berbunyi tanpa mengunduh ulang.
+    const bufferCache = new Map();
+    // Promise unduhan per key agar ganti track saat unduhan berjalan
+    // tidak saling menimpa (hasil bisa ter-cache ke key yang salah).
+    const loadPromises = new Map();
     let source = null;
     let gainNode = null;
     let wanted = false;
     let token = 0;
 
-    const load = () => {
-        if (buffer) return Promise.resolve(buffer);
-        if (loadPromise) return loadPromise;
+    const load = (key) => {
+        if (bufferCache.has(key)) return Promise.resolve(bufferCache.get(key));
+        if (loadPromises.has(key)) return loadPromises.get(key);
 
         const ctx = ensureContext();
-        if (!ctx || typeof fetch === "undefined") {
+        if (!ctx) return Promise.resolve(null);
+
+        // Track sintesis (mis. tick roll): buffer dibuat langsung lewat
+        // Web Audio, tanpa unduhan file.
+        const track = MUSIC_TRACKS.find((item) => item.key === key);
+        if (track && track.synth === "tick") {
+            try {
+                const buffer = synthTickBuffer(ctx);
+                bufferCache.set(key, buffer);
+                return Promise.resolve(buffer);
+            } catch (error) {
+                console.error("Gagal mensintesis tick roll:", error);
+                return Promise.resolve(null);
+            }
+        }
+
+        if (typeof fetch === "undefined") {
             return Promise.resolve(null);
         }
 
-        loadPromise = fetch(musicUrl)
+        const url = trackUrl(key);
+        const promise = fetch(url)
             .then((response) => {
                 if (!response.ok) {
                     throw new Error(`HTTP ${response.status}`);
@@ -110,18 +183,20 @@ export const createDrawMusicPlayer = ({ ensureContext, isEnabled, src }) => {
                     }),
             )
             .then((decodedBuffer) => {
-                buffer = trimSilence(decodedBuffer, ctx);
+                const buffer = trimSilence(decodedBuffer, ctx);
+                bufferCache.set(key, buffer);
                 return buffer;
             })
             .catch((error) => {
-                console.error("Gagal memuat musik pengundian:", error);
+                console.error(`Gagal memuat musik pengundian (${url}):`, error);
                 return null;
             })
             .finally(() => {
-                loadPromise = null;
+                loadPromises.delete(key);
             });
 
-        return loadPromise;
+        loadPromises.set(key, promise);
+        return promise;
     };
 
     const stop = () => {
@@ -163,7 +238,12 @@ export const createDrawMusicPlayer = ({ ensureContext, isEnabled, src }) => {
         wanted = true;
         const current = ++token;
 
-        const decodedBuffer = await load();
+        // Muat track terpilih; bila gagal, jatuh ke track bawaan agar
+        // pengundian tidak berjalan tanpa musik.
+        let decodedBuffer = await load(trackKey);
+        if (!decodedBuffer && trackKey !== MUSIC_TRACK_DEFAULT) {
+            decodedBuffer = await load(MUSIC_TRACK_DEFAULT);
+        }
         if (!wanted || current !== token || !isEnabled()) return;
         if (!decodedBuffer) return;
 
@@ -198,6 +278,20 @@ export const createDrawMusicPlayer = ({ ensureContext, isEnabled, src }) => {
         }
     };
 
+    // Ganti track musik pengundian. Bila drum sedang berbunyi (pengundian
+    // atau pratinjau), musik langsung lanjut memakai track baru.
+    const setTrack = (key) => {
+        if (!key || key === trackKey) return;
+        const wasWanted = wanted;
+        stop();
+        trackKey = key;
+        if (wasWanted) start();
+    };
+
+    // Watcher pilihan bersama (localStorage) dari audioSettings.js:
+    // kedua halaman otomatis ikut berganti tanpa wiring tambahan.
+    watch(selectedMusicTrack, (key) => setTrack(key));
+
     // Ubah volume drum yang sedang berbunyi tanpa memulai ulang loop.
     // Dipakai saat slider volume musik digeser.
     const applyVolume = () => {
@@ -213,5 +307,9 @@ export const createDrawMusicPlayer = ({ ensureContext, isEnabled, src }) => {
         }
     };
 
-    return { preload: load, start, stop, applyVolume };
+    // Pra-muat track terpilih: dipanggil sejak interaksi pertama agar
+    // Start langsung berbunyi tanpa menunggu unduhan file.
+    const preload = () => load(trackKey);
+
+    return { preload, start, stop, applyVolume };
 };

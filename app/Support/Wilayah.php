@@ -196,6 +196,47 @@ class Wilayah
             ];
         }
 
+        return static::sortCoordinators($options);
+    }
+
+    /**
+     * Urutan tampil koordinator pada halaman undian per koordinator.
+     * Koordinator di luar daftar ini tetap ditampilkan di belakang
+     * sesuai urutan aslinya.
+     */
+    protected static function coordinatorOrder(): array
+    {
+        return [
+            'Semarang Raya',
+            'Pekalongan Raya',
+            'Solo Raya',
+            'Pati Raya',
+            'Kedu Raya',
+            'Banyumas Raya',
+        ];
+    }
+
+    /**
+     * Urutkan koordinator sesuai static::coordinatorOrder().
+     *
+     * @param array<string, array{label: string, samsat: array<int, string>}> $options
+     * @return array<string, array{label: string, samsat: array<int, string>}>
+     */
+    protected static function sortCoordinators(array $options): array
+    {
+        $order = array_flip(static::coordinatorOrder());
+
+        uksort($options, function ($a, $b) use ($options, $order) {
+            $indexA = $order[$options[$a]['label'] ?? $a] ?? count($order);
+            $indexB = $order[$options[$b]['label'] ?? $b] ?? count($order);
+
+            if ($indexA === $indexB) {
+                return 0;
+            }
+
+            return $indexA <=> $indexB;
+        });
+
         return $options;
     }
 

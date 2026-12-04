@@ -27,7 +27,7 @@
                 <th align="left">
                     Nomor Polisi
                 </th>
-                <th align="left">
+                <th align="center">
                     Roda
                 </th>
                 <th align="left">
@@ -56,7 +56,7 @@
                 <td>
                     {{ $item->kendaraan->masked_no_polisi }}
                 </td>
-                <td>
+                <td align="center">
                     {{ $item->kendaraan->roda }}
                 </td>
                 <td>

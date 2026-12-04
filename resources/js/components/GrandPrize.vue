@@ -545,6 +545,56 @@
                                     </span>
                                 </div>
 
+                                <!-- PILIHAN MUSIK PENGUNDIAN -->
+                                <div class="mt-2">
+                                    <label
+                                        class="form-label mb-1"
+                                        style="font-size: 0.76rem"
+                                    >
+                                        <i
+                                            class="fa fa-drum me-1 text-warning"
+                                        ></i>
+                                        Musik Pengundian
+                                    </label>
+                                    <div class="d-flex gap-1">
+                                        <select
+                                            class="form-select form-select-sm"
+                                            v-model="selectedMusicTrack"
+                                            aria-label="Pilih musik pengundian"
+                                        >
+                                            <option
+                                                v-for="track in musicTracks"
+                                                :key="track.key"
+                                                :value="track.key"
+                                            >
+                                                {{ track.label }}
+                                            </option>
+                                        </select>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-alt-secondary flex-shrink-0"
+                                            @click="toggleMusicPreview"
+                                        >
+                                            <i
+                                                class="fa"
+                                                :class="
+                                                    previewingMusic
+                                                        ? 'fa-stop'
+                                                        : 'fa-play'
+                                                "
+                                            ></i>
+                                        </button>
+                                    </div>
+                                    <div
+                                        class="text-muted"
+                                        style="font-size: 0.7rem"
+                                    >
+                                        Pilih suara drum pengundian; tombol
+                                        play untuk pratinjau. Pilihan dipakai
+                                        juga di halaman per koordinator.
+                                    </div>
+                                </div>
+
                                 <!-- VOLUME PER JENIS SUARA -->
                                 <div class="mt-3 pt-3 border-top">
                                     <div
@@ -1387,6 +1437,8 @@ import {
     soundVolumeScale,
     REVEAL_BASE_VOLUME,
     REVEAL_TONE_DURATION,
+    MUSIC_TRACKS,
+    selectedMusicTrack,
 } from "../audioSettings";
 import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
 import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
@@ -1469,6 +1521,22 @@ export default {
         });
         const startDrawMusic = drawMusicPlayer.start;
         const stopDrawMusic = drawMusicPlayer.stop;
+
+        // Pratinjau musik pengundian dari panel pengaturan tanpa memulai
+        // pengundian. Berhenti saat tombol pratinjau ditekan lagi atau saat
+        // pengundian benar-benar dimulai.
+        const previewingMusic = ref(false);
+        const toggleMusicPreview = () => {
+            if (drawing.value) return;
+            if (previewingMusic.value) {
+                stopDrawMusic();
+                previewingMusic.value = false;
+                return;
+            }
+            audioCtx();
+            startDrawMusic();
+            previewingMusic.value = true;
+        };
 
         // Slider volume musik langsung mengubah gain drum yang sedang main.
         watch(
@@ -1615,6 +1683,7 @@ export default {
         const startTick = () => {
             if (tickActive) return;
             tickActive = true;
+            previewingMusic.value = false;
             startDrawMusic();
         };
 
@@ -2568,7 +2637,7 @@ export default {
                 };
             });
 
-            // Urutan baris: tabungan/hadiah lain berdasarkan nilai terbesar,
+            // Urutan baris: tabungan/hadiah uang berdasarkan nilai terbesar,
             // motor paling bawah — aturan yang sama dengan urutan hadiah yang
             // tampil sejak Simpan (comparePrize).
             list.sort((a, b) => comparePrize(a.prize?.name, b.prize?.name));
@@ -2683,13 +2752,16 @@ export default {
                 if (!winnersReady.value) return;
 
                 // Benturan tombol stop + bunyi klik (persis referensi).
-                // Drum roll dibiarkan berjalan selama reveal dan baru
-                // berhenti saat fanfare akhir mulai (lihat onPlateLanded).
+                // Drum roll berhenti tepat saat tombol Stop ditekan. Baris
+                // tetap di-reveal satu per satu tanpa musik; fanfare akhir
+                // tetap bunyi setelah semua piringan mendarat
+                // (lihat onPlateLanded).
                 const effectsScale = soundVolumeScale("effects");
                 if (effectsScale > 0) {
                     tone(140, 0.2, "sine", 0.14 * effectsScale, 50);
                     tone(1700, 0.04, "square", 0.02 * effectsScale);
                 }
+                stopTick();
 
                 // Tidak perlu parseWinner(): peta pemenang + hadiah sudah
                 // dipasang saat data siap. Baris terus teracak sampai
@@ -2880,7 +2952,7 @@ export default {
             initUndianList();
 
             // Hadiah langsung tampil di tabel begitu Simpan: susun sesuai
-            // stok hadiah yang dipilih, urut tabungan/hadiah lain dari nilai
+            // stok hadiah yang dipilih, urut tabungan/hadiah uang dari nilai
             // terbesar lalu motor paling bawah (aturan yang sama dengan pengurutan
             // hasil undian, sehingga urutan tidak berubah setelah undi).
             // Kartu Hadiah menampilkan deskripsi hadiah; urutan tetap
@@ -3077,6 +3149,10 @@ export default {
             soundVolumes,
             soundVolumeFields: SOUND_VOLUME_FIELDS,
             resetSoundVolumes,
+            musicTracks: MUSIC_TRACKS,
+            selectedMusicTrack,
+            previewingMusic,
+            toggleMusicPreview,
             tableAppearanceStyle,
             onPlateLanded,
             currentBgImage,

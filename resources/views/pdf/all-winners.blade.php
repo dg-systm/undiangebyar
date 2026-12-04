@@ -28,8 +28,9 @@
                 <tr>
                     <th align="left">#</th>
                     <th align="left">Nomor Polisi</th>
-                    <th align="left">Roda</th>
+                    <th align="center">Roda</th>
                     <th align="left">Nama Pemilik</th>
+                    <th align="left">Nomor HP</th>
                     <th align="left">Alamat</th>
                     <th align="left">Lokasi</th>
                     <th align="left" width="10%">Hadiah</th>
@@ -40,8 +41,9 @@
                 <tr>
                     <td>{{ $globalIndex++ }}.</td>
                     <td>{{ $item->kendaraan?->masked_no_polisi ?? '-' }}</td>
-                    <td>{{ $item->kendaraan?->roda ?? '-' }}</td>
+                    <td align="center">{{ $item->kendaraan?->roda ?? '-' }}</td>
                     <td>{{ $item->kendaraan?->nama ?? '-' }}</td>
+                    <td>{{ $item->kendaraan?->no_hp ?? '-' }}</td>
                     <td>{{ $item->kendaraan?->alamat ?? '-' }}</td>
                     <td>{{ $item->kendaraan?->lokasi ?? '-' }}</td>
                     <td>{{ optional($item->prize)->name ?? '-' }}</td>

@@ -1,4 +1,4 @@
-import { reactive, watch } from "vue";
+import { reactive, watch, ref } from "vue";
 
 // Pengaturan volume per jenis suara. Nilai 0-100 dan disimpan di
 // localStorage agar tetap sama saat halaman dimuat ulang / pindah sesi.
@@ -24,6 +24,59 @@ export const SOUND_VOLUME_FIELDS = [
 // tinggi dari sebelumnya (0.14) agar tetap terdengar saat drum berbunyi.
 export const REVEAL_BASE_VOLUME = 0.3;
 export const REVEAL_TONE_DURATION = 0.14;
+
+// ===== Pilihan musik pengundian =====
+// Opsi 1: drum roll klasik (file bawaan). Opsi 2: tick roll cepat yang
+// disintesis meniru bunyi "tek-tek" slot milik halaman ini (bukan drum).
+// Path relatif folder public/audio.
+export const MUSIC_TRACK_DEFAULT = "drumroll";
+export const MUSIC_TRACKS = [
+    {
+        key: "drumroll",
+        label: "Drum Roll Klasik (Default)",
+        // File asli bawaan aplikasi.
+        src: "/audio/drum-roll-loop-undian.mp3",
+    },
+    {
+        key: "tick",
+        label: "Tick Roll Cepat",
+        // Tidak memakai file: buffer disintesis di drawMusic.js meniru
+        // bunyi "tek-tek" slot milik halaman ini (triangle 900-1400 Hz,
+        // decay 30ms) dengan irama 70ms sama seperti ticker nama halaman.
+        synth: "tick",
+    },
+];
+
+const MUSIC_TRACK_STORAGE_KEY = "undianMusicTrack";
+
+export const musicTrackSrc = (key) => {
+    const found = MUSIC_TRACKS.find((track) => track.key === key);
+    return found ? found.src : MUSIC_TRACKS[0].src;
+};
+
+const readMusicTrack = () => {
+    try {
+        const raw = localStorage.getItem(MUSIC_TRACK_STORAGE_KEY);
+        if (raw && MUSIC_TRACKS.some((track) => track.key === raw)) {
+            return raw;
+        }
+    } catch (e) {
+        /* localStorage tidak tersedia: pakai default */
+    }
+    return MUSIC_TRACK_DEFAULT;
+};
+
+// Pilihan aktif dibagi lintas halaman (per koordinator & Grand Prize)
+// lewat localStorage, sama seperti pengaturan volume.
+export const selectedMusicTrack = ref(readMusicTrack());
+
+watch(selectedMusicTrack, (key) => {
+    try {
+        localStorage.setItem(MUSIC_TRACK_STORAGE_KEY, key);
+    } catch (e) {
+        /* abaikan */
+    }
+});
 
 const clampVolume = (value, fallback) => {
     const number = Number(value);
@@ -74,6 +127,8 @@ export const resetSoundVolumes = () => {
     SOUND_VOLUME_FIELDS.forEach(({ key }) => {
         soundVolumes[key] = SOUND_VOLUME_DEFAULTS[key];
     });
+    // Pilihan musik pengundian juga dikembalikan ke bawaan.
+    selectedMusicTrack.value = MUSIC_TRACK_DEFAULT;
 };
 
 export const soundVolumeScale = (key) => {

@@ -876,6 +876,56 @@
                                     </span>
                                 </div>
 
+                                <!-- PILIHAN MUSIK PENGUNDIAN -->
+                                <div class="mt-2">
+                                    <label
+                                        class="form-label mb-1"
+                                        style="font-size: 0.76rem"
+                                    >
+                                        <i
+                                            class="fa fa-drum me-1 text-primary"
+                                        ></i>
+                                        Musik Pengundian
+                                    </label>
+                                    <div class="d-flex gap-1">
+                                        <select
+                                            class="form-select form-select-sm"
+                                            v-model="selectedMusicTrack"
+                                            aria-label="Pilih musik pengundian"
+                                        >
+                                            <option
+                                                v-for="track in musicTracks"
+                                                :key="track.key"
+                                                :value="track.key"
+                                            >
+                                                {{ track.label }}
+                                            </option>
+                                        </select>
+                                        <button
+                                            type="button"
+                                            class="btn btn-sm btn-alt-secondary flex-shrink-0"
+                                            @click="toggleMusicPreview"
+                                        >
+                                            <i
+                                                class="fa"
+                                                :class="
+                                                    previewingMusic
+                                                        ? 'fa-stop'
+                                                        : 'fa-play'
+                                                "
+                                            ></i>
+                                        </button>
+                                    </div>
+                                    <div
+                                        class="text-muted"
+                                        style="font-size: 0.7rem"
+                                    >
+                                        Pilih suara drum pengundian; tombol
+                                        play untuk pratinjau. Pilihan dipakai
+                                        juga di halaman Grand Prize.
+                                    </div>
+                                </div>
+
                                 <!-- VOLUME PER JENIS SUARA -->
                                 <div class="mt-3 pt-3 border-top">
                                     <div
@@ -979,6 +1029,17 @@
                 :style="{ width: pageProgress + '%' }"
             ></div>
         </div>
+        <!-- Penanda fokus keyboard: sekeliling layar sedikit menggelap saat
+             window browser BELUM fokus (mis. baru masuk fullscreen dan
+             halaman belum diklik sama sekali). Saat gelapnya hilang,
+             Space bisa langsung ditekan untuk memulai pengundian — fokus
+             di sidebar tidak ikut menggelapkan layar. Muncul juga di
+             mode fullscreen. -->
+        <div
+            class="focus-shade"
+            :class="{ on: !spaceReady }"
+            aria-hidden="true"
+        ></div>
         <main
             id="main-container"
             style="padding-top: unset !important"
@@ -1764,6 +1825,30 @@
 .page-ready-bar.done .page-ready-bar-fill {
     background: #22c55e;
 }
+
+/* Penanda fokus keyboard: sekeliling layar menggelap tipis saat window
+   browser belum fokus (halaman belum pernah diklik). Hilang (transisi
+   halus) saat Space sudah bisa langsung ditekan, termasuk saat mode
+   fullscreen. Pointer-events none agar tidak mengganggu klik apa pun
+   di bawahnya. */
+.focus-shade {
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.25s ease;
+    background: radial-gradient(
+        ellipse at center,
+        transparent 60%,
+        rgba(0, 0, 0, 0.28) 100%
+    );
+    box-shadow: inset 0 0 120px 20px rgba(0, 0, 0, 0.35);
+}
+
+.focus-shade.on {
+    opacity: 1;
+}
 </style>
 
 <script>
@@ -1788,6 +1873,8 @@ import {
     soundVolumeScale,
     REVEAL_BASE_VOLUME,
     REVEAL_TONE_DURATION,
+    MUSIC_TRACKS,
+    selectedMusicTrack,
 } from "../audioSettings";
 import bgImage from "@/../images/BG Pengundian Hadiah Samsat Periode 2.png";
 import bgImageInitial from "@/../images/KV Pengundian Hadiah Samsat Periode 2 Dan High Level Meeting TP2DD.png";
@@ -1847,8 +1934,12 @@ export default {
         // buffer kecil, lalu PlateReel meng-emit "landed" (angka mengikuti
         // jadwal scheduleLands di PlateReel untuk pola "XX 0000 XXX").
         const ROW_LAND_MS = 8 * CHAR_STAGGER_MS + 190;
+        // Durasi reveal per baris dibuat SAMA dengan halaman Grand Prize
+        // (REVEAL_DELAY = 550ms): piringan baris berikutnya berhenti tepat
+        // 550ms setelah baris sebelumnya selesai mendarat penuh.
+        const ROW_REVEAL_MS = 550;
         // Jeda tambahan antar baris agar piringan tidak menyambung terus.
-        const ROW_GAP_MS = 30;
+        const ROW_GAP_MS = Math.max(ROW_REVEAL_MS - ROW_LAND_MS, 0);
         const ROW_STEP_MS = ROW_LAND_MS + ROW_GAP_MS;
 
         const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -1890,6 +1981,22 @@ export default {
         });
         const startDrawMusic = drawMusicPlayer.start;
         const stopDrawMusic = drawMusicPlayer.stop;
+
+        // Pratinjau musik pengundian dari panel pengaturan tanpa memulai
+        // pengundian. Berhenti saat tombol pratinjau ditekan lagi atau saat
+        // pengundian benar-benar dimulai.
+        const previewingMusic = ref(false);
+        const toggleMusicPreview = () => {
+            if (drawing.value) return;
+            if (previewingMusic.value) {
+                stopDrawMusic();
+                previewingMusic.value = false;
+                return;
+            }
+            audioCtx();
+            startDrawMusic();
+            previewingMusic.value = true;
+        };
 
         // Slider volume musik langsung mengubah gain drum yang sedang main.
         watch(
@@ -2432,6 +2539,40 @@ export default {
             }
 
             if (event.ctrlKey || event.altKey || event.metaKey) return;
+
+            // Fallback Space global: mulai/hentikan undian dari mana saja
+            // (termasuk saat fokus tertinggal di sidebar), sehingga
+            // operator tidak perlu mengembalikan fokus ke area undian
+            // dulu. Handler @keydown.space di <main> tetap yang utama;
+            // cabang ini dilewati bila fokus sudah di dalam <main> agar
+            // undian tidak terpicu dua kali.
+            if (event.code === "Space" || event.key === " ") {
+                const mainEl = document.getElementById("main-container");
+
+                if (mainEl && mainEl.contains(document.activeElement)) return;
+
+                const active = document.activeElement;
+
+                // Saat sedang mengetik di input teks, Space tetap
+                // berfungsi normal (mengetik spasi), bukan memulai undian.
+                if (
+                    active instanceof Element &&
+                    (["INPUT", "TEXTAREA"].includes(active.tagName) ||
+                        active.isContentEditable)
+                ) {
+                    return;
+                }
+
+                // Bila fokus masih di dropdown (mis. pilih koordinator),
+                // lepas fokusnya agar Space tidak ikut membuka dropdown.
+                if (active instanceof Element && active.tagName === "SELECT") {
+                    active.blur();
+                }
+
+                handleSpaceBar(event);
+                return;
+            }
+
             if (isTypingTarget(event)) return;
 
             const key = String(event.key || "").toLowerCase();
@@ -2902,6 +3043,7 @@ export default {
         const startNameTick = () => {
             if (nameTick) return;
             startDrawMusic();
+            previewingMusic.value = false;
             nameTick = setInterval(spinTick, 70);
             spinTick();
         };
@@ -3314,10 +3456,11 @@ export default {
                 tone(1700, 0.04, "square", 0.02 * effectsScale);
             }
 
-            // Drum roll sengaja tidak dihentikan di sini: musik terus
-            // berjalan selama hasil mendarat dan berhenti saat fanfare
-            // akhir mulai (lihat playEndChime).
+            // Drum roll berhenti tepat saat tombol Stop ditekan. Baris
+            // tetap mendarat bertahap tanpa musik; fanfare akhir tetap bunyi
+            // saat seluruh baris tampil (playEndChime).
             settling.value = true;
+            stopDrawMusic();
             parseWinner();
             settleWinners();
             markDrawn(form.samsats);
@@ -3495,6 +3638,19 @@ export default {
             }
         };
 
+        // Penanda fokus keyboard (penanda layar menggelap di tepi):
+        // gelap hanya saat window browser TIDAK sedang fokus (mis. baru
+        // masuk fullscreen dan halaman belum diklik sama sekali). Fokus
+        // di sidebar tidak ikut menggelapkan layar karena Space tetap
+        // bisa memulai undian lewat fallback handler global di window.
+        const windowFocused = ref(document.hasFocus());
+
+        const syncWindowFocus = () => {
+            windowFocused.value = document.hasFocus();
+        };
+
+        const spaceReady = computed(() => windowFocused.value);
+
         const getOptionsPrize = async () => {
             try {
                 const response = await axios.get("/api/get-data/prize");
@@ -3604,6 +3760,12 @@ export default {
                 closeDisplaySettingsOnOutsideClick,
             );
             window.addEventListener("keydown", handleShortcut);
+            // Pantau fokus window untuk penanda Space (gelap di tepi layar).
+            window.addEventListener("focus", syncWindowFocus);
+            window.addEventListener("blur", syncWindowFocus);
+            document.addEventListener("visibilitychange", syncWindowFocus);
+            syncWindowFocus();
+
             window.addEventListener("load", markPageAssetsLoaded);
             // Bila window load sudah terlewat saat komponen terpasang.
             if (document.readyState === "complete") {
@@ -3632,6 +3794,9 @@ export default {
                 closeDisplaySettingsOnOutsideClick,
             );
             window.removeEventListener("keydown", handleShortcut);
+            window.removeEventListener("focus", syncWindowFocus);
+            window.removeEventListener("blur", syncWindowFocus);
+            document.removeEventListener("visibilitychange", syncWindowFocus);
             window.removeEventListener("load", markPageAssetsLoaded);
             stopKeepAlive();
             stopNameTick();
@@ -3683,6 +3848,7 @@ export default {
             stopDrawingRow,
             drawHandle,
             handleSpaceBar,
+            spaceReady,
 
             disableTrigger,
             trigger,
@@ -3696,6 +3862,10 @@ export default {
             soundVolumes,
             soundVolumeFields: SOUND_VOLUME_FIELDS,
             resetSoundVolumes,
+            musicTracks: MUSIC_TRACKS,
+            selectedMusicTrack,
+            previewingMusic,
+            toggleMusicPreview,
             currentBgImage,
             customBgImages,
             customBgSizes,
