@@ -54,10 +54,10 @@
 </template>
 
 <style scoped>
-/* Baris kaca sangat tipis di pojok kanan bawah, tersusun HORIZONTAL
+/* Baris kaca tipis di pojok kanan bawah, tersusun HORIZONTAL
    (1, 2, U, P dari kiri ke kanan). Sengaja tanpa animasi/transisi dan
-   tanpa gaya hover apa pun — tampilan tombol selalu statis dan sangat
-   transparan agar tidak mengganggu tampilan undian. */
+   tanpa gaya hover apa pun — tampilan tombol selalu statis. Transparan
+   tetapi cukup jelas terbaca. */
 .quick-nav {
     position: fixed;
     right: 14px;
@@ -66,7 +66,7 @@
     display: flex;
     flex-direction: row;
     gap: 8px;
-    opacity: 0.3;
+    opacity: 0.45;
 }
 
 /* Ada panel terbuka: tombol disembunyikan agar tidak menutupi konten
@@ -88,23 +88,24 @@
     height: 42px;
     padding: 0;
     border: 1px solid transparent;
-    border-radius: 50%;
-    background-color: rgba(15, 23, 42, 0.12);
+    border-radius: 8px;
+    background-color: rgba(15, 23, 42, 0.2);
     -webkit-backdrop-filter: blur(6px);
     backdrop-filter: blur(6px);
-    color: rgba(255, 255, 255, 0.55);
+    color: rgba(255, 255, 255, 0.5);
     font-size: 0.85rem;
     font-weight: 700;
     line-height: 1;
-    text-shadow: 0 1px 1px rgba(0, 0, 0, 0.3);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
     cursor: pointer;
 }
 
-/* Halaman yang sedang aktif tetap transparan, hanya diberi garis putih
-   di sekeliling tombol sebagai penanda; kliknya memang no-op — sudah
-   dijaga guard isCurrentPage di goToPage tiap halaman. */
+/* Halaman yang sedang aktif tetap transparan, ditandai garis putih
+   HAIRLINE (0,5px — setengah ketebalan border biasa) yang samar agar
+   tidak terlalu terlihat; kliknya memang no-op — sudah dijaga guard
+   isCurrentPage di goToPage tiap halaman. */
 .quick-nav-btn.is-active {
-    border-color: #fff;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.65);
 }
 </style>
 
