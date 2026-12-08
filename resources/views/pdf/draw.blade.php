@@ -49,25 +49,24 @@
         </thead>
         <tbody>
             @php
-                // Pewarnaan per kelompok koordinator/Samsat: band bergantian
-                // putih <-> abu muda saat LOKASI berganti. Undian Grand Prize
-                // (is_global) tidak diwarnai (tetap putih) sesuai perilaku
-                // lama.
-                $prevLokasi = null;
+                // Pewarnaan mengikuti DRAW ID, bukan per Samsat/lokasi.
+                // Satu PDF berisi satu draw id, sehingga seluruh baris
+                // undian biasa memakai satu band penuh (bukan berganti
+                // warna antar Samsat). Undian Grand Prize (is_global)
+                // tidak diwarnai (tetap putih) sesuai perilaku lama.
+                $prevDrawId = null;
                 $band = 0;
             @endphp
             @foreach ($draw->winners as $item)
             @php
-                $lokasi = (string) ($item->kendaraan?->lokasi ?? '');
-
                 if (!empty($draw->is_global)) {
                     $rowBg = '#ffffff';
                 } else {
-                    if ($lokasi !== $prevLokasi) {
+                    if ($draw->id !== $prevDrawId) {
                         $band = ($band + 1) % 2;
                     }
-                    $rowBg = $band === 1 ? '#e8e8e8' : '#ffffff';
-                    $prevLokasi = $lokasi;
+                    $rowBg = $band === 1 ? '#d9d9d9' : '#ffffff';
+                    $prevDrawId = $draw->id;
                 }
             @endphp
             <tr>

@@ -38,28 +38,26 @@
             </thead>
             <tbody>
                 @php
-                    // Pewarnaan per kelompok: band bergantian putih <-> abu
-                    // muda. Band baru dimulai saat GANTI DRAW ID atau GANTI
-                    // KOORDINATOR/lokasi. Pemenang Grand Prize (is_global)
-                    // tidak diwarnai (tetap putih) sesuai perilaku lama.
+                    // Pewarnaan per kelompok: band bergantian putih <-> abu.
+                    // Band baru dimulai saat GANTI DRAW ID saja, bukan saat
+                    // Samsat/lokasi berganti dalam satu draw. Pemenang Grand
+                    // Prize (is_global) tidak diwarnai (tetap putih) sesuai
+                    // perilaku lama.
                     $prevDrawId = null;
-                    $prevLokasi = null;
                     $band = 0;
                 @endphp
                 @foreach ($group['winners'] as $item)
                 @php
                     $isGlobal = $item->draw?->is_global ?? false;
-                    $lokasi = (string) ($item->kendaraan?->lokasi ?? '');
 
                     if ($isGlobal) {
                         $rowBg = '#ffffff';
                     } else {
-                        if ($item->draw_id !== $prevDrawId || $lokasi !== $prevLokasi) {
+                        if ($item->draw_id !== $prevDrawId) {
                             $band = ($band + 1) % 2;
                         }
-                        $rowBg = $band === 1 ? '#e8e8e8' : '#ffffff';
+                        $rowBg = $band === 1 ? '#d9d9d9' : '#ffffff';
                         $prevDrawId = $item->draw_id;
-                        $prevLokasi = $lokasi;
                     }
                 @endphp
                 <tr>
