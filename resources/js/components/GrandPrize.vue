@@ -877,7 +877,6 @@
              shortcut keyboard 1, 2, u, p -->
         <QuickNav
             current-page="/grand-prize"
-            sidebar-label="Pengaturan Grand Prize"
             @navigate="goToPage"
             @toggle-sidebar="quickNavToggleSidebar"
             @toggle-display="toggleDisplaySettings"

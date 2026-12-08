@@ -14,7 +14,7 @@
             type="button"
             class="quick-nav-btn"
             :class="{ 'is-active': currentPage === '/grand-prize' }"
-            title="Ke halaman Grand Prize (pintasan keyboard: 1)"
+            title="Grand Prize"
             aria-label="Ke halaman Grand Prize"
             @click="nav('/grand-prize')"
         >
@@ -24,7 +24,7 @@
             type="button"
             class="quick-nav-btn"
             :class="{ 'is-active': currentPage === '/' }"
-            title="Ke halaman Undian per Koordinator (pintasan keyboard: 2)"
+            title="Tabungan"
             aria-label="Ke halaman Undian per Koordinator"
             @click="nav('/')"
         >
@@ -33,7 +33,7 @@
         <button
             type="button"
             class="quick-nav-btn"
-            :title="`Buka/tutup ${sidebarLabel} (pintasan keyboard: U)`"
+            title="Undian"
             aria-label="Buka atau tutup panel pengaturan"
             data-settings-toggle
             @click="$emit('toggle-sidebar')"
@@ -43,7 +43,7 @@
         <button
             type="button"
             class="quick-nav-btn"
-            title="Buka/tutup Pengaturan Tampilan (pintasan keyboard: P)"
+            title="Pengaturan"
             aria-label="Buka atau tutup pengaturan tampilan"
             data-settings-toggle
             @click="$emit('toggle-display')"
@@ -123,12 +123,6 @@ export default {
         currentPage: {
             type: String,
             default: "",
-        },
-        // Nama panel di sidebar untuk tooltip tombol U, mis. "Pengaturan
-        // Undian" atau "Pengaturan Grand Prize".
-        sidebarLabel: {
-            type: String,
-            default: "Pengaturan",
         },
     },
     emits: ["navigate", "toggle-sidebar", "toggle-display"],

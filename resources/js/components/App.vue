@@ -1262,7 +1262,6 @@
              shortcut keyboard 1, 2, u, p -->
         <QuickNav
             current-page="/"
-            sidebar-label="Pengaturan Undian"
             @navigate="goToPage"
             @toggle-sidebar="quickNavToggleSidebar"
             @toggle-display="toggleDisplaySettings"
