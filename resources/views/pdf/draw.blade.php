@@ -48,30 +48,51 @@
             </tr>
         </thead>
         <tbody>
+            @php
+                // Pewarnaan per kelompok koordinator/Samsat: band bergantian
+                // putih <-> abu muda saat LOKASI berganti. Undian Grand Prize
+                // (is_global) tidak diwarnai (tetap putih) sesuai perilaku
+                // lama.
+                $prevLokasi = null;
+                $band = 0;
+            @endphp
             @foreach ($draw->winners as $item)
+            @php
+                $lokasi = (string) ($item->kendaraan?->lokasi ?? '');
+
+                if (!empty($draw->is_global)) {
+                    $rowBg = '#ffffff';
+                } else {
+                    if ($lokasi !== $prevLokasi) {
+                        $band = ($band + 1) % 2;
+                    }
+                    $rowBg = $band === 1 ? '#e8e8e8' : '#ffffff';
+                    $prevLokasi = $lokasi;
+                }
+            @endphp
             <tr>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $loop->iteration }}.
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $item->kendaraan->masked_no_polisi }}
                 </td>
-                <td align="center">
+                <td bgcolor="{{ $rowBg }}" align="center">
                     {{ $item->kendaraan->roda }}
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $item->kendaraan->nama }}
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $item->kendaraan->no_hp ?? '-' }}
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $item->kendaraan->alamat }}
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ $item->kendaraan->lokasi }}
                 </td>
-                <td>
+                <td bgcolor="{{ $rowBg }}">
                     {{ optional($item->prize)->name ?? $prizeLabel ?? ($draw->prize?->name ?? '-') }}
                 </td>
             </tr>

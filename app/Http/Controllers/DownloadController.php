@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Draw;
 use App\Models\Winner;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Mccarlosen\LaravelMpdf\Facades\LaravelMpdf as PDF;
 
 class DownloadController extends Controller
@@ -80,34 +81,8 @@ class DownloadController extends Controller
 
         $uppdOrder = array_flip(array_keys(config('uppd', [])));
 
-        // Sort winners within each category by prize nominal highest first, then by UPPD location ID order, then by lokasi.
         foreach ($grouped as $catId => &$group) {
-            $group['winners'] = $group['winners']->sort(function ($a, $b) use ($uppdOrder) {
-                $scoreA = $this->estimatePrizeValue($a);
-                $scoreB = $this->estimatePrizeValue($b);
-
-                if ($scoreA !== $scoreB) {
-                    return $scoreB <=> $scoreA;
-                }
-
-                $aIdLok = $a->kendaraan?->id_lokasi;
-                $bIdLok = $b->kendaraan?->id_lokasi;
-
-                $aOrder = isset($uppdOrder[$aIdLok]) ? $uppdOrder[$aIdLok] : 999999;
-                $bOrder = isset($uppdOrder[$bIdLok]) ? $uppdOrder[$bIdLok] : 999999;
-
-                if ($aOrder !== $bOrder) {
-                    return $aOrder <=> $bOrder;
-                }
-
-                $aLokasi = $a->kendaraan?->lokasi ?? '';
-                $bLokasi = $b->kendaraan?->lokasi ?? '';
-                if ($aLokasi !== $bLokasi) {
-                    return strcmp($aLokasi, $bLokasi);
-                }
-
-                return $a->id <=> $b->id;
-            })->values();
+            $group['winners'] = $this->sortWinnersForPdf($group['winners'], $uppdOrder);
         }
         unset($group);
 
@@ -142,6 +117,88 @@ class DownloadController extends Controller
             'watermark'         => config('app.name'),
             'show_watermark'    => true,
         ])->stream($title . '.pdf');
+    }
+
+    /**
+     * Urutkan pemenang satu kategori untuk PDF:
+     *
+     * - Pemenang undian BIASA (non-global): berdasarkan draw_id
+     *   (kronologis), lalu per koordinator/Samsat (urutan UPPD, nama
+     *   lokasi), lalu nilai hadiah tertinggi, lalu id.
+     * - Pemenang GRAND PRIZE (is_global): TIDAK diubah — memakai urutan
+     *   lama (nilai hadiah tertinggi dulu) dan diletakkan di bagian akhir.
+     */
+    protected function sortWinnersForPdf(Collection $winners, array $uppdOrder): Collection
+    {
+        $regular = $winners->filter(
+            fn ($w) => ! ($w->draw?->is_global ?? false)
+        );
+
+        $global = $winners->filter(
+            fn ($w) => ($w->draw?->is_global ?? false)
+        );
+
+        return $regular->sort(function ($a, $b) use ($uppdOrder) {
+            $aDrawId = $a->draw_id ?? 0;
+            $bDrawId = $b->draw_id ?? 0;
+            if ($aDrawId !== $bDrawId) {
+                return $aDrawId <=> $bDrawId;
+            }
+
+            // Di dalam satu draw: kelompokkan per koordinator/Samsat
+            // (urutan UPPD, lalu nama lokasi) agar pewarnaan per
+            // koordinator di PDF terbentuk rapat, bukan tercampur.
+            $aIdLok = $a->kendaraan?->id_lokasi;
+            $bIdLok = $b->kendaraan?->id_lokasi;
+
+            $aOrder = isset($uppdOrder[$aIdLok]) ? $uppdOrder[$aIdLok] : 999999;
+            $bOrder = isset($uppdOrder[$bIdLok]) ? $uppdOrder[$bIdLok] : 999999;
+
+            if ($aOrder !== $bOrder) {
+                return $aOrder <=> $bOrder;
+            }
+
+            $aLokasi = $a->kendaraan?->lokasi ?? '';
+            $bLokasi = $b->kendaraan?->lokasi ?? '';
+            if ($aLokasi !== $bLokasi) {
+                return strcmp($aLokasi, $bLokasi);
+            }
+
+            $scoreA = $this->estimatePrizeValue($a);
+            $scoreB = $this->estimatePrizeValue($b);
+            if ($scoreA !== $scoreB) {
+                return $scoreB <=> $scoreA;
+            }
+
+            return $a->id <=> $b->id;
+        })->values()
+            // Grand prize ditambahkan di akhir dengan urutan lama.
+            ->merge($global->sort(function ($a, $b) use ($uppdOrder) {
+                $scoreA = $this->estimatePrizeValue($a);
+                $scoreB = $this->estimatePrizeValue($b);
+
+                if ($scoreA !== $scoreB) {
+                    return $scoreB <=> $scoreA;
+                }
+
+                $aIdLok = $a->kendaraan?->id_lokasi;
+                $bIdLok = $b->kendaraan?->id_lokasi;
+
+                $aOrder = isset($uppdOrder[$aIdLok]) ? $uppdOrder[$aIdLok] : 999999;
+                $bOrder = isset($uppdOrder[$bIdLok]) ? $uppdOrder[$bIdLok] : 999999;
+
+                if ($aOrder !== $bOrder) {
+                    return $aOrder <=> $bOrder;
+                }
+
+                $aLokasi = $a->kendaraan?->lokasi ?? '';
+                $bLokasi = $b->kendaraan?->lokasi ?? '';
+                if ($aLokasi !== $bLokasi) {
+                    return strcmp($aLokasi, $bLokasi);
+                }
+
+                return $a->id <=> $b->id;
+            })->values());
     }
 
     protected function estimatePrizeValue($winner): int

@@ -37,16 +37,40 @@
                 </tr>
             </thead>
             <tbody>
+                @php
+                    // Pewarnaan per kelompok: band bergantian putih <-> abu
+                    // muda. Band baru dimulai saat GANTI DRAW ID atau GANTI
+                    // KOORDINATOR/lokasi. Pemenang Grand Prize (is_global)
+                    // tidak diwarnai (tetap putih) sesuai perilaku lama.
+                    $prevDrawId = null;
+                    $prevLokasi = null;
+                    $band = 0;
+                @endphp
                 @foreach ($group['winners'] as $item)
+                @php
+                    $isGlobal = $item->draw?->is_global ?? false;
+                    $lokasi = (string) ($item->kendaraan?->lokasi ?? '');
+
+                    if ($isGlobal) {
+                        $rowBg = '#ffffff';
+                    } else {
+                        if ($item->draw_id !== $prevDrawId || $lokasi !== $prevLokasi) {
+                            $band = ($band + 1) % 2;
+                        }
+                        $rowBg = $band === 1 ? '#e8e8e8' : '#ffffff';
+                        $prevDrawId = $item->draw_id;
+                        $prevLokasi = $lokasi;
+                    }
+                @endphp
                 <tr>
-                    <td>{{ $globalIndex++ }}.</td>
-                    <td>{{ $item->kendaraan?->masked_no_polisi ?? '-' }}</td>
-                    <td align="center">{{ $item->kendaraan?->roda ?? '-' }}</td>
-                    <td>{{ $item->kendaraan?->nama ?? '-' }}</td>
-                    <td>{{ $item->kendaraan?->no_hp ?? '-' }}</td>
-                    <td>{{ $item->kendaraan?->alamat ?? '-' }}</td>
-                    <td>{{ $item->kendaraan?->lokasi ?? '-' }}</td>
-                    <td>{{ optional($item->prize)->name ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $globalIndex++ }}.</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $item->kendaraan?->masked_no_polisi ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}" align="center">{{ $item->kendaraan?->roda ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $item->kendaraan?->nama ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $item->kendaraan?->no_hp ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $item->kendaraan?->alamat ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ $item->kendaraan?->lokasi ?? '-' }}</td>
+                    <td bgcolor="{{ $rowBg }}">{{ optional($item->prize)->name ?? '-' }}</td>
                 </tr>
                 @endforeach
             </tbody>
