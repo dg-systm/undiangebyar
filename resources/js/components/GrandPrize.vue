@@ -872,6 +872,16 @@
                 </div>
             </div>
         </main>
+
+        <!-- Tombol pintas transparan pojok kanan bawah: padanan klik/touch
+             shortcut keyboard 1, 2, u, p -->
+        <QuickNav
+            current-page="/grand-prize"
+            sidebar-label="Pengaturan Grand Prize"
+            @navigate="goToPage"
+            @toggle-sidebar="quickNavToggleSidebar"
+            @toggle-display="toggleDisplaySettings"
+        />
     </div>
 </template>
 
@@ -1466,6 +1476,7 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
+import QuickNav from "./QuickNav.vue";
 import { createDrawMusicPlayer } from "../drawMusic";
 import {
     soundVolumes,
@@ -1490,6 +1501,7 @@ export default {
     components: {
         BackgroundSetting,
         PlateReel,
+        QuickNav,
     },
     setup() {
         const appName = inject("appName");
@@ -3058,6 +3070,15 @@ export default {
             }
         };
 
+        // Handler tombol "U" di QuickNav: perilaku persis shortcut keyboard
+        // "u" — tutup panel Pengaturan Tampilan lalu toggle sidebar utama.
+        const quickNavToggleSidebar = () => {
+            showDisplaySettings.value = false;
+            if (window.Codebase?.layout) {
+                window.Codebase.layout("side_overlay_toggle");
+            }
+        };
+
         const saveSetting = async () => {
             if (settingError.value) {
                 alert(settingError.value);
@@ -3308,6 +3329,7 @@ export default {
             drawing,
             shuffling,
             pageSwitching,
+            goToPage,
             soundOn,
             toggleSound,
             testSound,
@@ -3331,6 +3353,7 @@ export default {
             showDisplaySettings,
             settingsPanel,
             toggleDisplaySettings,
+            quickNavToggleSidebar,
             pageReady,
             pageProgress,
         };

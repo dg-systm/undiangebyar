@@ -1257,6 +1257,16 @@
                 </div>
             </div>
         </main>
+
+        <!-- Tombol pintas transparan pojok kanan bawah: padanan klik/touch
+             shortcut keyboard 1, 2, u, p -->
+        <QuickNav
+            current-page="/"
+            sidebar-label="Pengaturan Undian"
+            @navigate="goToPage"
+            @toggle-sidebar="quickNavToggleSidebar"
+            @toggle-display="toggleDisplaySettings"
+        />
     </div>
 </template>
 
@@ -1902,6 +1912,7 @@ import axios from "axios";
 import confetti from "canvas-confetti";
 import BackgroundSetting from "./BackgroundSetting.vue";
 import PlateReel from "./PlateReel.vue";
+import QuickNav from "./QuickNav.vue";
 import { createDrawMusicPlayer } from "../drawMusic";
 import {
     soundVolumes,
@@ -1926,6 +1937,7 @@ export default {
     components: {
         BackgroundSetting,
         PlateReel,
+        QuickNav,
     },
     setup() {
         const appName = inject("appName");
@@ -2721,6 +2733,15 @@ export default {
                 }
             } else if (key === "p") {
                 toggleDisplaySettings();
+            }
+        };
+
+        // Handler tombol "U" di QuickNav: perilaku persis shortcut keyboard
+        // "u" — tutup panel Pengaturan Tampilan lalu toggle sidebar utama.
+        const quickNavToggleSidebar = () => {
+            showDisplaySettings.value = false;
+            if (window.Codebase?.layout) {
+                window.Codebase.layout("side_overlay_toggle");
             }
         };
 
@@ -4020,6 +4041,7 @@ export default {
             shuffling,
             settling,
             pageSwitching,
+            goToPage,
             soundOn,
             toggleSound,
             testSound,
@@ -4042,6 +4064,7 @@ export default {
             showDisplaySettings,
             settingsPanel,
             toggleDisplaySettings,
+            quickNavToggleSidebar,
             pageReady,
             pageProgress,
             bgImage,
