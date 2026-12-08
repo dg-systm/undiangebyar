@@ -72,7 +72,38 @@ export const selectedMusicTrack = ref(readMusicTrack());
 
 watch(selectedMusicTrack, (key) => {
     try {
-        localStorage.setItem(MUSIC_TRACK_STORAGE_KEY, key);
+        // Tulis hanya bila nilainya berbeda: perubahan yang berasal dari
+        // sinkronisasi tab lain sudah tersimpan sehingga tidak ditulis ulang.
+        if (localStorage.getItem(MUSIC_TRACK_STORAGE_KEY) !== key) {
+            localStorage.setItem(MUSIC_TRACK_STORAGE_KEY, key);
+        }
+    } catch (e) {
+        /* abaikan */
+    }
+});
+
+// ===== Saklar suara aktif/mati =====
+// Nilai kunci "undianSound" dibaca lewat ref bersama (bukan sekali di setup
+// komponen) agar perubahan di satu tab ikut terpakai di tab lain.
+const SOUND_ON_STORAGE_KEY = "undianSound";
+
+const readSoundOn = () => {
+    try {
+        return (localStorage.getItem(SOUND_ON_STORAGE_KEY) ?? "1") !== "0";
+    } catch (e) {
+        /* localStorage tidak tersedia: default aktif */
+        return true;
+    }
+};
+
+export const soundOn = ref(readSoundOn());
+
+watch(soundOn, (value) => {
+    try {
+        const stored = localStorage.getItem(SOUND_ON_STORAGE_KEY) ?? "1";
+        if (stored !== (value ? "1" : "0")) {
+            localStorage.setItem(SOUND_ON_STORAGE_KEY, value ? "1" : "0");
+        }
     } catch (e) {
         /* abaikan */
     }
@@ -105,16 +136,18 @@ export const soundVolumes = reactive(
     ),
 );
 
-// Setiap perubahan slider langsung disimpan.
+// Setiap perubahan slider langsung disimpan (dilewati bila nilai sudah
+// sama dengan isi localStorage, mis. hasil sinkronisasi dari tab lain).
 watch(
     soundVolumes,
     () => {
         SOUND_VOLUME_FIELDS.forEach(({ key }) => {
             try {
-                localStorage.setItem(
-                    `${STORAGE_PREFIX}_${key}`,
-                    String(soundVolumes[key]),
-                );
+                const stored = localStorage.getItem(`${STORAGE_PREFIX}_${key}`);
+                const next = String(soundVolumes[key]);
+                if (stored !== next) {
+                    localStorage.setItem(`${STORAGE_PREFIX}_${key}`, next);
+                }
             } catch (e) {
                 /* abaikan */
             }
@@ -136,3 +169,63 @@ export const soundVolumeScale = (key) => {
     if (!Number.isFinite(value)) return 1;
     return Math.min(100, Math.max(0, value)) / 100;
 };
+
+// ===== Sinkronisasi pengaturan lintas tab =====
+// Event "storage" hanya terpicu di tab LAIN, jadi perubahan pengaturan suara
+// di satu tab langsung diterapkan di tab lain yang terbuka: pilihan musik
+// berganti (langsung ikut memutar bila drum sedang berbunyi), saklar suara
+// aktif/mati, dan volume. Tanpa ini, tab yang sudah terbuka memakai
+// pengaturan lama saat pengundian dimulai.
+window.addEventListener("storage", (event) => {
+    try {
+        if (event.key === MUSIC_TRACK_STORAGE_KEY) {
+            const track = readMusicTrack();
+            if (selectedMusicTrack.value !== track) {
+                selectedMusicTrack.value = track;
+            }
+        } else if (event.key === SOUND_ON_STORAGE_KEY) {
+            const value = readSoundOn();
+            if (soundOn.value !== value) {
+                soundOn.value = value;
+            }
+        } else if (
+            event.key !== null &&
+            event.key.startsWith(`${STORAGE_PREFIX}_`)
+        ) {
+            const key = event.key.slice(`${STORAGE_PREFIX}_`.length);
+            // Hanya kunci volume yang dikenal; kunci lain diabaikan.
+            if (!SOUND_VOLUME_FIELDS.some((field) => field.key === key)) {
+                return;
+            }
+
+            // Baca ulang dari localStorage agar kunci yang terhapus kembali
+            // ke nilai default (readVolume menangani nilainya).
+            const value = readVolume(key);
+            if (soundVolumes[key] !== value) {
+                soundVolumes[key] = value;
+            }
+        }
+        // event.key null = localStorage dikosongkan tab lain; volume & pilihan
+        // musik memakai nilai default agar konsisten.
+        else if (event.key === null) {
+            const track = readMusicTrack();
+            if (selectedMusicTrack.value !== track) {
+                selectedMusicTrack.value = track;
+            }
+
+            const soundValue = readSoundOn();
+            if (soundOn.value !== soundValue) {
+                soundOn.value = soundValue;
+            }
+
+            SOUND_VOLUME_FIELDS.forEach(({ key }) => {
+                const value = readVolume(key);
+                if (soundVolumes[key] !== value) {
+                    soundVolumes[key] = value;
+                }
+            });
+        }
+    } catch (e) {
+        /* abaikan */
+    }
+});

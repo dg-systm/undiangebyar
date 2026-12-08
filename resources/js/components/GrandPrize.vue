@@ -1476,6 +1476,7 @@ import {
     REVEAL_TONE_DURATION,
     MUSIC_TRACKS,
     selectedMusicTrack,
+    soundOn,
 } from "../audioSettings";
 // WebP bawaan (sudah tersedia di repo & 5-15x lebih kecil dari PNG lama):
 // - Poster awal  : "bg poster gp.webp" (2048x1536, 353 KB)
@@ -1539,11 +1540,9 @@ export default {
         let recoveryInFlight = null;
 
         // ===== Sound effect (meniru halaman referensi, Web Audio API) =====
-        // Preferensi suara dibagi dengan halaman undian biasa ("undianSound").
+        // Saklar suara (soundOn) adalah ref bersama dari audioSettings.js —
+        // dipakai bersama halaman undian biasa dan tersinkron lintas tab.
         let AC = null;
-        const soundOn = ref(
-            (localStorage.getItem("undianSound") ?? "1") !== "0",
-        );
 
         const audioCtx = () => {
             if (!AC) {
@@ -1849,17 +1848,28 @@ export default {
             });
         };
 
+        // Saklar suara: cukup membalik nilai ref bersama dari
+        // audioSettings.js; efek audionya ditangani watcher di bawah agar
+        // perubahan dari tab lain (sinkronisasi lintas tab) diterapkan
+        // dengan cara yang sama seperti tombol di halaman ini.
         const toggleSound = () => {
             soundOn.value = !soundOn.value;
-            localStorage.setItem("undianSound", soundOn.value ? "1" : "0");
-            if (soundOn.value) {
+        };
+
+        // Terapkan efek audio setiap saklar suara berubah — termasuk
+        // perubahan yang datang dari tab lain via event "storage".
+        watch(soundOn, (value) => {
+            if (value) {
                 audioCtx();
                 // Bila pengundian sedang berjalan, lanjutkan drum roll.
                 if (drawing.value && !revealing.value) startDrawMusic();
             } else {
                 stopDrawMusic();
+                // Pratinjau musik ikut berhenti; reset statusnya agar
+                // tombol play pratinjau tidak tertinggal di ikon "stop".
+                previewingMusic.value = false;
             }
-        };
+        });
 
         // Buka kunci AudioContext sejak interaksi pertama di halaman:
         // resume() bersifat asinkron, jadi bila baru dipanggil saat tombol
