@@ -27,6 +27,10 @@ class Draw extends Model
 
     public function winners()
     {
-        return $this->hasMany(Winner::class)->orderBy('kendaraan_id');
+        // Sengaja tanpa ORDER BY: urutan pemenang mengikuti urutan tersimpan
+        // (id auto-increment / urutan hasil undian). Penataan untuk tampilan
+        // dilakukan di front-end — Grand Prize diurutkan berdasarkan hadiah,
+        // undian biasa dikelompokkan per Samsat.
+        return $this->hasMany(Winner::class);
     }
 }
