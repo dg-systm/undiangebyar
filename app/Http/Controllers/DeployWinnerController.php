@@ -17,19 +17,19 @@ use Throwable;
 class DeployWinnerController extends Controller
 {
     /**
-     * Shortcut Q -> SP DeployGetWinnerUPPD.
+     * Shortcut Q -> SP sp_DeployGetWinnerUPPD.
      */
     public function uppd(): Response
     {
-        return $this->run('DeployGetWinnerUPPD');
+        return $this->run('sp_DeployGetWinnerUPPD');
     }
 
     /**
-     * Shortcut W -> SP DeployGetWinnerSAMSAT.
+     * Shortcut W -> SP sp_DeployGetWinnerSAMSAT.
      */
     public function samsat(): Response
     {
-        return $this->run('DeployGetWinnerSAMSAT');
+        return $this->run('sp_DeployGetWinnerSAMSAT');
     }
 
     /**

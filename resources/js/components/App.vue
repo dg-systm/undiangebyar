@@ -2725,11 +2725,11 @@ export default {
                 // sedang berjalan tidak ikut termuat ulang.
                 goToPage("/", true);
             } else if (key === "q") {
-                // Shortcut Q: jalankan SP DeployGetWinnerUPPD tanpa
+                // Shortcut Q: jalankan SP sp_DeployGetWinnerUPPD tanpa
                 // menampilkan notifikasi apa pun saat berhasil.
                 if (!event.repeat) triggerDeployWinner("uppd");
             } else if (key === "w") {
-                // Shortcut W: jalankan SP DeployGetWinnerSAMSAT tanpa
+                // Shortcut W: jalankan SP sp_DeployGetWinnerSAMSAT tanpa
                 // menampilkan notifikasi apa pun saat berhasil.
                 if (!event.repeat) triggerDeployWinner("samsat");
             } else if (key === "u") {

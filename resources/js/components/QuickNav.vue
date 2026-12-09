@@ -34,7 +34,7 @@
             type="button"
             class="quick-nav-btn"
             title="Deploy Get Winner UPPD"
-            aria-label="Jalankan SP DeployGetWinnerUPPD"
+            aria-label="Jalankan SP sp_DeployGetWinnerUPPD"
             @click="$emit('trigger-deploy', 'uppd')"
         >
             Q
@@ -43,7 +43,7 @@
             type="button"
             class="quick-nav-btn"
             title="Deploy Get Winner SAMSAT"
-            aria-label="Jalankan SP DeployGetWinnerSAMSAT"
+            aria-label="Jalankan SP sp_DeployGetWinnerSAMSAT"
             @click="$emit('trigger-deploy', 'samsat')"
         >
             W
