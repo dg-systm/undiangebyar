@@ -878,6 +878,7 @@
         <QuickNav
             current-page="/grand-prize"
             @navigate="goToPage"
+            @trigger-deploy="triggerDeployWinner"
             @toggle-sidebar="quickNavToggleSidebar"
             @toggle-display="toggleDisplaySettings"
         />
@@ -3057,6 +3058,14 @@ export default {
             } else if (key === "2") {
                 // Link ke halaman Undian per Koordinator.
                 goToPage("/", false);
+            } else if (key === "q") {
+                // Shortcut Q: jalankan SP DeployGetWinnerUPPD tanpa
+                // menampilkan notifikasi apa pun saat berhasil.
+                if (!event.repeat) triggerDeployWinner("uppd");
+            } else if (key === "w") {
+                // Shortcut W: jalankan SP DeployGetWinnerSAMSAT tanpa
+                // menampilkan notifikasi apa pun saat berhasil.
+                if (!event.repeat) triggerDeployWinner("samsat");
             } else if (key === "u") {
                 // Sama dengan tombol header sebelumnya: tutup panel Pengaturan
                 // Tampilan lalu toggle sidebar utama lewat API Codebase.
@@ -3076,6 +3085,27 @@ export default {
             if (window.Codebase?.layout) {
                 window.Codebase.layout("side_overlay_toggle");
             }
+        };
+
+        // Shortcut Q/W: panggil API yang menjalankan SP deploy pengundian.
+        // Fire-and-forget: tidak ada notifikasi/alert saat berhasil, dan
+        // tidak ada state tampilan yang diubah. Error hanya dicatat ke
+        // console agar tidak mengganggu jalannya acara.
+        const DEPLOY_WINNER_ENDPOINTS = {
+            uppd: "/api/deploy/get-winner/uppd",
+            samsat: "/api/deploy/get-winner/samsat",
+        };
+
+        const triggerDeployWinner = (mode) => {
+            const endpoint = DEPLOY_WINNER_ENDPOINTS[mode];
+            if (!endpoint) return;
+
+            axios.post(endpoint).catch((error) => {
+                console.error(
+                    `Gagal trigger SP deploy (${mode}):`,
+                    error.response?.data || error,
+                );
+            });
         };
 
         const saveSetting = async () => {
@@ -3353,6 +3383,7 @@ export default {
             settingsPanel,
             toggleDisplaySettings,
             quickNavToggleSidebar,
+            triggerDeployWinner,
             pageReady,
             pageProgress,
         };

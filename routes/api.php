@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\ApiController;
+use App\Http\Controllers\DeployWinnerController;
 use App\Http\Controllers\DrawController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -36,4 +37,10 @@ Route::group(['prefix' => 'get-data'], function () {
 Route::group(['prefix' => 'draw'], function () {
     Route::post('pick', [DrawController::class, 'pick']);
     Route::get('recent', [DrawController::class, 'recent']);
+});
+
+// Shortcut Q/W: pemicu SP deploy pengundian tanpa parameter.
+Route::group(['prefix' => 'deploy'], function () {
+    Route::post('get-winner/uppd', [DeployWinnerController::class, 'uppd'])->name('deploy.get-winner.uppd');
+    Route::post('get-winner/samsat', [DeployWinnerController::class, 'samsat'])->name('deploy.get-winner.samsat');
 });

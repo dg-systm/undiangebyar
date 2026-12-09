@@ -1,6 +1,6 @@
 <template>
     <!-- Tombol pintas transparan di pojok kanan bawah: padanan klik/touch
-         untuk shortcut keyboard 1, 2, u, p yang sudah ada di setiap halaman.
+         untuk shortcut keyboard 1, 2, q, w, u, p yang sudah ada di setiap halaman.
          Selalu tampil (fixed) dan berada di atas semua overlay/sidebar agar
          tetap bisa diklik. Disembunyikan otomatis saat ada panel terbuka
          agar tidak menutupi konten panel pengaturan. -->
@@ -33,6 +33,24 @@
         <button
             type="button"
             class="quick-nav-btn"
+            title="Deploy Get Winner UPPD"
+            aria-label="Jalankan SP DeployGetWinnerUPPD"
+            @click="$emit('trigger-deploy', 'uppd')"
+        >
+            Q
+        </button>
+        <button
+            type="button"
+            class="quick-nav-btn"
+            title="Deploy Get Winner SAMSAT"
+            aria-label="Jalankan SP DeployGetWinnerSAMSAT"
+            @click="$emit('trigger-deploy', 'samsat')"
+        >
+            W
+        </button>
+        <button
+            type="button"
+            class="quick-nav-btn"
             title="Undian"
             aria-label="Buka atau tutup panel pengaturan"
             data-settings-toggle
@@ -55,7 +73,7 @@
 
 <style scoped>
 /* Baris kaca tipis di pojok kanan bawah, tersusun HORIZONTAL
-   (1, 2, U, P dari kiri ke kanan). Sengaja tanpa animasi/transisi dan
+   (1, 2, Q, W, U, P dari kiri ke kanan). Sengaja tanpa animasi/transisi dan
    tanpa gaya hover apa pun — tampilan tombol selalu statis. Transparan
    tetapi cukup jelas terbaca. */
 .quick-nav {
@@ -114,6 +132,7 @@
 // "/grand-prize"). Komponen tidak tahu detail panel halaman — aksi
 // didelegasikan ke parent lewat event:
 // - navigate(path, isCurrentPage) : pindah halaman (parent pakai goToPage)
+// - trigger-deploy(mode)          : shortcut "q"/"w" (SP deploy pengundian)
 // - toggle-sidebar                : shortcut "u" (sidebar Pengaturan)
 // - toggle-display                : shortcut "p" (panel Pengaturan Tampilan)
 export default {
@@ -125,7 +144,7 @@ export default {
             default: "",
         },
     },
-    emits: ["navigate", "toggle-sidebar", "toggle-display"],
+    emits: ["navigate", "toggle-sidebar", "toggle-display", "trigger-deploy"],
     data() {
         return {
             // true saat ada sidebar/panel pengaturan yang terbuka → tombol
